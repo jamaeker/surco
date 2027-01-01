@@ -1,159 +1,161 @@
 # Surco
 
-CLI, **TUI interactivo con portadas** y **servidor MCP** en Rust para gestionar tu biblioteca de Spotify (compatible con los endpoints de la Web API de Spotify 2026).
+**English** · [Castellano](README.es.md)
 
-![Surco en una terminal: biblioteca, cola de reproducción, lista de canciones, portada y reproductor](docs/captura.png)
+CLI, **interactive TUI with cover art** and **MCP server** in Rust for managing your Spotify library (compatible with the 2026 Spotify Web API endpoints).
 
-<sub>Captura de demostración con canciones, artistas y portada inventados.</sub>
+![Surco in a terminal: library, playback queue, song list, cover art and player](docs/screenshot.png)
 
-- Explora tu biblioteca, playlists, discografías y novedades, con portadas en la terminal.
-- Controla la reproducción, la cola, el volumen y los dispositivos con teclado o ratón.
-- Consulta letras sincronizadas desde tus archivos `.lrc`.
-- Gestiona playlists desde la línea de comandos o desde un asistente de IA por MCP.
+<sub>Demo screenshot with made-up songs, artists and cover art.</sub>
 
-## Inicio rápido
+- Browse your library, playlists, discographies and new releases, with cover art in the terminal.
+- Control playback, the queue, volume and devices with the keyboard or mouse.
+- Follow synced lyrics from your own `.lrc` files.
+- Manage playlists from the command line or from an AI assistant over MCP.
 
-Con [Rust](https://rustup.rs) y una cuenta de Spotify Premium:
+## Quick start
+
+With [Rust](https://rustup.rs) and a Spotify Premium account:
 
 ```bash
 git clone https://github.com/jamaeker/surco.git
 cd surco
 cargo install --path . --locked
-surco setup   # te guía para crear y guardar tu Client ID
-surco         # abre la interfaz
+surco setup   # walks you through creating and saving your Client ID
+surco         # opens the interface
 ```
 
-Los detalles de cada paso están más abajo. Si algo falla, mira [Solución de problemas](#solución-de-problemas).
+Each step is explained below. If something goes wrong, see [Troubleshooting](#troubleshooting).
 
-> Proyecto personal no oficial, sin relación con Spotify. La interfaz está en español e inglés.
+> Unofficial personal project, not affiliated with Spotify. The interface is available in English and Spanish.
 
-## Requisitos
+## Requirements
 
-- Una cuenta de **Spotify Premium** y tu propia app en el [panel de desarrolladores](https://developer.spotify.com/dashboard). Surco no incluye ninguna clave.
-- **Rust 1.89** o posterior ([rustup.rs](https://rustup.rs)).
-- macOS o Linux. Las teclas multimedia del sistema solo funcionan en macOS.
-- Una terminal con una fuente [Nerd Font](https://www.nerdfonts.com/) para los iconos. Con Ghostty, Kitty o iTerm2 las portadas se ven a máxima calidad.
+- A **Spotify Premium** account and your own app in the [developer dashboard](https://developer.spotify.com/dashboard). Surco does not include any keys.
+- **Rust 1.89** or later ([rustup.rs](https://rustup.rs)).
+- macOS or Linux. System media keys only work on macOS.
+- A terminal with a [Nerd Font](https://www.nerdfonts.com/) for the icons. Ghostty, Kitty and iTerm2 show cover art at full quality.
 
-## Configura tu Client ID de Spotify
+## Set up your Spotify Client ID
 
-1. Entra en el [panel de desarrolladores](https://developer.spotify.com/dashboard) y pulsa **Create app**.
-2. Pon el nombre y la descripción que quieras.
-3. En **Redirect URIs** añade exactamente `http://127.0.0.1:8888/callback` (con `localhost` no funciona).
-4. Si te pide elegir una API, marca **Web API**. Acepta los términos y guarda.
-5. Copia el **Client ID** y ejecuta:
+1. Go to the [developer dashboard](https://developer.spotify.com/dashboard) and click **Create app**.
+2. Enter any name and description.
+3. Under **Redirect URIs**, add exactly `http://127.0.0.1:8888/callback` (`localhost` does not work).
+4. If asked to choose an API, tick **Web API**. Accept the terms and save.
+5. Copy the **Client ID** and run:
 
 ```bash
 surco setup
 ```
 
-El asistente te pide el Client ID, lo guarda y abre el navegador para que autorices tu cuenta. **No necesitas el Client secret**: Surco usa OAuth con PKCE.
+The wizard asks for the Client ID, saves it and opens your browser so you can authorize your account. **You don't need the Client secret**: Surco uses OAuth with PKCE.
 
-También puedes indicar el Client ID con la variable `SPOTIFY_CLIENT_ID` o la opción `--client-id`, que tienen prioridad sobre el guardado. Para volver a iniciar sesión, usa `surco login`.
+You can also pass the Client ID with the `SPOTIFY_CLIENT_ID` variable or the `--client-id` option, which take priority over the saved one. To log in again, run `surco login`.
 
-Las apps personales de Spotify admiten hasta cinco usuarios autorizados y son para uso no comercial. Por eso cada persona debe usar la suya.
+Personal Spotify apps allow up to five authorized users and are for non-commercial use. That is why everyone should use their own.
 
-### Idioma
+### Language
 
-Surco usa el idioma del sistema: español si lo tienes en español e inglés en los demás casos. Para cambiarlo, pulsa `T` dentro de la app o ejecuta:
+Surco follows your system language: Spanish if your system is in Spanish, English otherwise. To change it, press `T` inside the app or run:
 
 ```bash
-surco language en   # o es
+surco language en   # or es
 ```
 
-La elección se guarda. Para una sola ejecución, usa `--lang en` o la variable `SURCO_LANG`.
+Your choice is saved. For a single run, use `--lang en` or the `SURCO_LANG` variable.
 
-> **English:** the interface is also available in English. Press `T` inside the app or run `surco language en`.
-
-### Dónde se guardan tus datos
+### Where your data is stored
 
 | | macOS | Linux |
 |---|---|---|
-| Client ID y sesión | `~/Library/Application Support/surco/` | `~/.config/surco/` |
-| Portadas en caché | `~/Library/Caches/surco/covers/` | `~/.cache/surco/covers/` |
+| Client ID and session | `~/Library/Application Support/surco/` | `~/.config/surco/` |
+| Cached covers | `~/Library/Caches/surco/covers/` | `~/.cache/surco/covers/` |
 
-`config.json` y `token.json` solo los puede leer tu usuario. No compartas `token.json`: da acceso a tu cuenta. Para cerrar la sesión, bórralo y retira el acceso en [spotify.com/account/apps](https://www.spotify.com/account/apps/).
+Only your user can read `config.json` and `token.json`. Don't share `token.json`: it gives access to your account. To log out, delete it and remove access at [spotify.com/account/apps](https://www.spotify.com/account/apps/).
 
-### Opcional: reproducir sin abrir Spotify
+### Optional: play without opening Spotify
 
-Surco controla el dispositivo de Spotify que tengas abierto. Si instalas [Spotify Soloist](https://developer.spotify.com/personal/documentation/soloist), puede reproducir por sí mismo. Genera tu propia clave en el panel de desarrolladores y ejecuta:
+Surco controls whichever Spotify device you have open. If you install [Spotify Soloist](https://developer.spotify.com/personal/documentation/soloist), it can play on its own. Generate your own key in the developer dashboard and run:
 
 ```bash
-surco soloist setup   # te pide la clave
-surco soloist pair    # empareja el dispositivo una sola vez
+surco soloist setup   # asks for the key
+surco soloist pair    # pairs the device, only once
 ```
 
-## TUI interactivo
+## Interactive TUI
 
 ```bash
 surco
-# o explícitamente:
+# or explicitly:
 surco tui
 ```
 
-En la primera apertura, elige una sección en la biblioteca de la izquierda, muévete con las flechas y pulsa `Enter` sobre una canción para reproducirla. Necesitas un dispositivo de Spotify abierto (móvil, escritorio o web) o [Soloist](#opcional-reproducir-sin-abrir-spotify). Pulsa `D` para elegir dónde suena y `?` para ver la ayuda.
+The first time, pick a section in the library on the left, move with the arrow keys and press `Enter` on a song to play it. You need an open Spotify device (phone, desktop or web) or [Soloist](#optional-play-without-opening-spotify). Press `D` to choose where it plays and `?` for help.
 
-### Atajos de teclado
+### Keyboard shortcuts
 
-Casi todo funciona también con el ratón: botones, pestañas, cabeceras, nombres de artista y álbum, cola y barra de progreso.
+Almost everything also works with the mouse: buttons, tabs, headers, artist and album names, the queue and the progress bar.
 
-| Navegación | |
+| Navigation | |
 |---|---|
-| `↑` `↓` o `j` `k` | Mover la selección |
-| `Tab` `←` `→` | Cambiar entre biblioteca y contenido |
-| `Enter` | Abrir una playlist, álbum o artista, o reproducir la canción |
-| `Esc` | Volver a la vista anterior o limpiar el filtro |
-| `i` / `o` | Abrir el artista / el álbum de la canción |
-| `w` | Ir a «Sonando ahora» |
-| `/` | Filtrar por canción, artista, álbum o año |
-| `s` | Buscar en todo Spotify |
-| `1` `2` `3`… | Cambiar de pestaña en Buscar, Recientes y Top música |
+| `↑` `↓` or `j` `k` | Move the selection |
+| `Tab` `←` `→` | Switch between library and content |
+| `Enter` | Open a playlist, album or artist, or play the song |
+| `Esc` | Go back to the previous view or clear the filter |
+| `i` / `o` | Open the song's artist / album |
+| `w` | Go to “Now playing” |
+| `/` | Filter by song, artist, album or year |
+| `s` | Search all of Spotify |
+| `1` `2` `3`… | Switch tabs in Search, Recent and Top music |
 
-| Reproducción | |
+| Playback | |
 |---|---|
-| `Espacio` | Pausar o reanudar |
-| `[` / `]` | Canción anterior / siguiente |
-| `+` / `-` | Subir / bajar el volumen |
-| `z` / `R` | Aleatorio / repetición |
-| `D` | Elegir dispositivo |
-| `c` / `L` | Ver la cola / las letras |
-| `f` / `A` | Guardar en favoritos / añadir a una lista la canción que suena |
+| `Space` | Pause or resume |
+| `[` / `]` | Previous / next song |
+| `+` / `-` | Volume up / down |
+| `z` / `R` | Shuffle / repeat |
+| `D` | Choose device |
+| `c` / `L` | Show the queue / lyrics |
+| `f` / `A` | Add the current song to favorites / to a playlist |
 
-| Biblioteca | |
+| Library | |
 |---|---|
-| `a` | Añadir la canción seleccionada a una playlist o a *Me gusta* |
-| `n` / `e` | Crear / editar una playlist |
-| `d` | Borrar una playlist o quitar una canción o un álbum (pide confirmación) |
-| `r` | Recargar |
-| `T` | Cambiar el idioma entre español e inglés |
-| `?` / `q` | Ayuda / salir |
+| `a` | Add the selected song to a playlist or to *Liked Songs* |
+| `n` / `e` | Create / edit a playlist |
+| `d` | Delete a playlist or remove a song or album (asks for confirmation) |
+| `r` | Reload |
+| `T` | Switch the language between English and Spanish |
+| `?` / `q` | Help / quit |
 
-### Reproductor y acciones
+### Player and actions
 
-- Haz clic en la barra de progreso para saltar a otra posición. El tramo reproducido cambia de verde a ámbar y luego a rojo. El tiempo a la derecha queda fuera de la zona de clic.
-- En la tabla de canciones, haz clic en una cabecera para ordenar. Otro clic invierte el orden y el tercero lo restablece. También puedes pulsar la cabecera `#`. Al reproducir desde una vista ordenada, Surco envía hasta 50 pistas de Spotify a partir de la selección.
-- Los textos largos se desplazan en la fila seleccionada y en el reproductor.
-- Pulsa `c` para consultar la cola de Spotify. Usa las flechas o la rueda para recorrerla y `Enter` o un clic para reproducir una canción. La cola se actualiza al cambiar de pista. En ventanas grandes (145 columnas o más y altura suficiente) también aparece fija debajo de la biblioteca: la rueda la desplaza, un clic en una canción la reproduce y un clic en el título abre la vista completa.
-- Pulsa `L` para ver letras sincronizadas. Guarda tus archivos LRC en UTF-8 en la carpeta `lyrics` de la configuración de Surco (en macOS, `~/Library/Application Support/surco/lyrics/`; en Linux, `~/.config/surco/lyrics/`). Usa el nombre `ID_de_Spotify.lrc` o `Artista - Título.lrc`. Si falta el archivo, el panel muestra la ruta esperada. Se admiten varias marcas de tiempo por línea y el ajuste `[offset:...]` en milisegundos.
-- En ambos paneles, `r` actualiza y `Esc` cierra. Puedes seguir usando la barra de progreso, el espacio y las teclas `[` y `]`.
+- Click the progress bar to jump to another position. The played part changes from green to amber and then red. The time on the right is not clickable.
+- In the song table, click a header to sort. A second click reverses the order and a third restores it. You can also click the `#` header. When you play from a sorted view, Surco sends up to 50 Spotify tracks starting from the selection.
+- Long text scrolls in the selected row and in the player.
+- Press `c` to see the Spotify queue. Use the arrow keys or the wheel to browse it, and `Enter` or a click to play a song. The queue updates when the track changes. In large windows (145 columns or more, and tall enough) it also stays visible below the library: the wheel scrolls it, clicking a song plays it and clicking the title opens the full view.
+- Press `L` for synced lyrics. Save your LRC files as UTF-8 in the `lyrics` folder of Surco's configuration (on macOS, `~/Library/Application Support/surco/lyrics/`; on Linux, `~/.config/surco/lyrics/`). Name them `Spotify_ID.lrc` or `Artist - Title.lrc`. If the file is missing, the panel shows the expected path. Several timestamps per line and the `[offset:...]` setting in milliseconds are supported.
+- In both panels, `r` refreshes and `Esc` closes. The progress bar, the space bar and the `[` and `]` keys keep working.
 
-## Subcomandos CLI
+## CLI commands
 
 ```bash
 surco playlists
 surco tracks <playlist_id>
 surco liked --limit 100
 surco search "Daft Punk"
-surco create-playlist "Focus" --description "Para programar"
+surco create-playlist "Focus" --description "For coding"
 surco add <playlist_id> spotify:track:...
 surco remove <playlist_id> spotify:track:...
 surco delete-playlist <playlist_id>
 ```
 
-## Servidor MCP (`surco mcp`)
+Run `surco --help` to see them all.
 
-El mismo binario expone un servidor MCP por `stdio` con 17 herramientas (`list_playlists`, `get_playlist_tracks`, `create_playlist`, `update_playlist`, `delete_playlist`, `add_tracks_to_playlist`, `remove_tracks_from_playlist`, `reorder_playlist_tracks`, `list_liked_tracks`, `list_saved_albums`, `get_album_tracks`, `save_to_library`, `remove_from_library`, `search_spotify`, `get_currently_playing`, `playback_control`, `get_me`).
+## MCP server (`surco mcp`)
 
-Configúralo una vez con `surco setup` y añádelo a tu cliente MCP:
+The same binary exposes an MCP server over `stdio` with 17 tools (`list_playlists`, `get_playlist_tracks`, `create_playlist`, `update_playlist`, `delete_playlist`, `add_tracks_to_playlist`, `remove_tracks_from_playlist`, `reorder_playlist_tracks`, `list_liked_tracks`, `list_saved_albums`, `get_album_tracks`, `save_to_library`, `remove_from_library`, `search_spotify`, `get_currently_playing`, `playback_control`, `get_me`).
+
+Set it up once with `surco setup` and add it to your MCP client:
 
 ```json
 {
@@ -163,33 +165,33 @@ Configúralo una vez con `surco setup` y añádelo a tu cliente MCP:
 }
 ```
 
-Si el cliente no encuentra el comando, usa la ruta completa (`~/.cargo/bin/surco` con tu carpeta de usuario).
+If the client can't find the command, use the full path (`~/.cargo/bin/surco`, with your home folder spelled out).
 
-## Solución de problemas
+## Troubleshooting
 
-| Problema | Qué hacer |
+| Problem | What to do |
 |---|---|
-| Spotify muestra `INVALID_CLIENT` o un error de *redirect URI* | Comprueba que el Client ID es correcto y que tu app incluye exactamente `http://127.0.0.1:8888/callback`. |
-| «No pude abrir el puerto local 127.0.0.1:8888» | Otro programa usa el puerto 8888. Ciérralo y ejecuta `surco login`. |
-| Error 403 al usar una cuenta distinta de la tuya | Añade esa cuenta a los usuarios autorizados de tu app en el panel de desarrolladores. |
-| «No se pudo reproducir» o no suena nada | Abre Spotify en algún dispositivo y elígelo con `D`. |
-| «No se pudo refrescar el token» | Vuelve a iniciar sesión con `surco login`. |
-| Aparecen cuadrados en lugar de iconos | Elige una [Nerd Font](https://www.nerdfonts.com/) en tu terminal. |
-| La portada se ve pixelada | Tu terminal no admite imágenes. Prueba con Ghostty, Kitty o iTerm2. |
-| No aparece el panel «A continuación» | Agranda la ventana a 145 columnas o más, o pulsa `c`. |
-| `surco: command not found` | Añade `~/.cargo/bin` a tu `PATH`. |
+| Spotify shows `INVALID_CLIENT` or a *redirect URI* error | Check that the Client ID is correct and that your app includes exactly `http://127.0.0.1:8888/callback`. |
+| “Could not open local port 127.0.0.1:8888” | Another program is using port 8888. Close it and run `surco login`. |
+| Error 403 when using an account other than yours | Add that account to your app's authorized users in the developer dashboard. |
+| “Could not play” or there is no sound | Open Spotify on a device and choose it with `D`. |
+| “Could not refresh the token” | Log in again with `surco login`. |
+| Squares appear instead of icons | Choose a [Nerd Font](https://www.nerdfonts.com/) in your terminal. |
+| The cover art looks pixelated | Your terminal doesn't support images. Try Ghostty, Kitty or iTerm2. |
+| The “Up next” panel doesn't appear | Make the window at least 145 columns wide, or press `c`. |
+| `surco: command not found` | Add `~/.cargo/bin` to your `PATH`. |
 
-Para actualizar, ejecuta `git pull` y `cargo install --path . --locked` en la carpeta del proyecto.
+To update, run `git pull` and `cargo install --path . --locked` in the project folder.
 
-## Desarrollo
+## Development
 
 ```bash
 cargo test --locked
 cargo run
 ```
 
-Al informar de un error, no incluyas `token.json` ni tu Client ID.
+When reporting a bug, don't include `token.json` or your Client ID.
 
-## Licencia
+## License
 
 [MIT](LICENSE)
