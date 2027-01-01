@@ -2,6 +2,29 @@
 
 CLI, **TUI interactivo con portadas** y **servidor MCP** en Rust para gestionar tu biblioteca de Spotify (compatible con los endpoints de la Web API de Spotify 2026).
 
+![Surco en una terminal: biblioteca, cola de reproducción, lista de canciones, portada y reproductor](docs/captura.png)
+
+<sub>Captura de demostración con canciones, artistas y portada inventados.</sub>
+
+- Explora tu biblioteca, playlists, discografías y novedades, con portadas en la terminal.
+- Controla la reproducción, la cola, el volumen y los dispositivos con teclado o ratón.
+- Consulta letras sincronizadas desde tus archivos `.lrc`.
+- Gestiona playlists desde la línea de comandos o desde un asistente de IA por MCP.
+
+## Inicio rápido
+
+Con [Rust](https://rustup.rs) y una cuenta de Spotify Premium:
+
+```bash
+git clone https://github.com/jamaeker/surco.git
+cd surco
+cargo install --path . --locked
+surco setup   # te guía para crear y guardar tu Client ID
+surco         # abre la interfaz
+```
+
+Los detalles de cada paso están más abajo. Si algo falla, mira [Solución de problemas](#solución-de-problemas).
+
 > Proyecto personal no oficial, sin relación con Spotify. La interfaz está en español.
 
 ## Requisitos
@@ -10,14 +33,6 @@ CLI, **TUI interactivo con portadas** y **servidor MCP** en Rust para gestionar 
 - **Rust 1.89** o posterior ([rustup.rs](https://rustup.rs)).
 - macOS o Linux. Las teclas multimedia del sistema solo funcionan en macOS.
 - Una terminal con una fuente [Nerd Font](https://www.nerdfonts.com/) para los iconos. Con Ghostty, Kitty o iTerm2 las portadas se ven a máxima calidad.
-
-## Instalación
-
-```bash
-git clone https://github.com/jamaeker/surco.git
-cd surco
-cargo install --path . --locked
-```
 
 ## Configura tu Client ID de Spotify
 
@@ -63,24 +78,41 @@ surco
 surco tui
 ```
 
-### Funciones del TUI
-- **Navegación de biblioteca**: *Canciones que te gustan*, *Álbumes guardados*, *Buscar en Spotify* y todas tus *Playlists*.
-- **Panel derecho en vivo**: muestra la **portada real del disco/playlist** (Kitty, Ghostty, iTerm2, Sixel o halfblocks Unicode), junto con título, autor/artista, álbum, fecha y duración según por dónde navegues.
-- **Filtro en vivo (`/`)**: filtra canciones o álbumes por nombre, artista o disco.
-- **Botones clicables (ratón) y atajos de teclado**:
-  - `↑/↓` o `j/k`: navegar
-  - `Tab` / `←` / `→`: cambiar entre Biblioteca y Contenido
-  - `Enter`: abrir playlist/álbum o reproducir la canción en tu dispositivo activo
-  - Pulsa `i` para abrir la discografía del artista u `o` para ver el álbum de la canción seleccionada. También puedes hacer clic en el artista o el álbum en la tabla, la ficha o el reproductor. Si hay varios artistas, elige uno con el ratón o con las flechas y `Enter`.
-  - Usa `Esc` para volver un nivel y recuperar el filtro, el orden y la selección.
-  - `/`: filtrar en vivo (`Esc` limpia)
-  - `n`: crear nueva playlist
-  - `e`: editar playlist (nombre, descripción, pública/privada)
-  - `a`: añadir canción seleccionada a cualquier playlist o a *Me gusta*
-  - `d` / `Delete`: borrar playlist de tu biblioteca o quitar canción/álbum (con confirmación)
-  - `s`: buscar en todo Spotify
-  - `Espacio`: pausar/reanudar reproducción
-  - `r`: recargar · `?`: ayuda · `q`: salir
+En la primera apertura, elige una sección en la biblioteca de la izquierda, muévete con las flechas y pulsa `Enter` sobre una canción para reproducirla. Necesitas un dispositivo de Spotify abierto (móvil, escritorio o web) o [Soloist](#opcional-reproducir-sin-abrir-spotify). Pulsa `D` para elegir dónde suena y `?` para ver la ayuda.
+
+### Atajos de teclado
+
+Casi todo funciona también con el ratón: botones, pestañas, cabeceras, nombres de artista y álbum, cola y barra de progreso.
+
+| Navegación | |
+|---|---|
+| `↑` `↓` o `j` `k` | Mover la selección |
+| `Tab` `←` `→` | Cambiar entre biblioteca y contenido |
+| `Enter` | Abrir una playlist, álbum o artista, o reproducir la canción |
+| `Esc` | Volver a la vista anterior o limpiar el filtro |
+| `i` / `o` | Abrir el artista / el álbum de la canción |
+| `w` | Ir a «Sonando ahora» |
+| `/` | Filtrar por canción, artista, álbum o año |
+| `s` | Buscar en todo Spotify |
+| `1` `2` `3`… | Cambiar de pestaña en Buscar, Recientes y Top música |
+
+| Reproducción | |
+|---|---|
+| `Espacio` | Pausar o reanudar |
+| `[` / `]` | Canción anterior / siguiente |
+| `+` / `-` | Subir / bajar el volumen |
+| `z` / `R` | Aleatorio / repetición |
+| `D` | Elegir dispositivo |
+| `c` / `L` | Ver la cola / las letras |
+| `f` / `A` | Guardar en favoritos / añadir a una lista la canción que suena |
+
+| Biblioteca | |
+|---|---|
+| `a` | Añadir la canción seleccionada a una playlist o a *Me gusta* |
+| `n` / `e` | Crear / editar una playlist |
+| `d` | Borrar una playlist o quitar una canción o un álbum (pide confirmación) |
+| `r` | Recargar |
+| `?` / `q` | Ayuda / salir |
 
 ### Reproductor y acciones
 
@@ -119,6 +151,22 @@ Configúralo una vez con `surco setup` y añádelo a tu cliente MCP:
 ```
 
 Si el cliente no encuentra el comando, usa la ruta completa (`~/.cargo/bin/surco` con tu carpeta de usuario).
+
+## Solución de problemas
+
+| Problema | Qué hacer |
+|---|---|
+| Spotify muestra `INVALID_CLIENT` o un error de *redirect URI* | Comprueba que el Client ID es correcto y que tu app incluye exactamente `http://127.0.0.1:8888/callback`. |
+| «No pude abrir el puerto local 127.0.0.1:8888» | Otro programa usa el puerto 8888. Ciérralo y ejecuta `surco login`. |
+| Error 403 al usar una cuenta distinta de la tuya | Añade esa cuenta a los usuarios autorizados de tu app en el panel de desarrolladores. |
+| «No se pudo reproducir» o no suena nada | Abre Spotify en algún dispositivo y elígelo con `D`. |
+| «No se pudo refrescar el token» | Vuelve a iniciar sesión con `surco login`. |
+| Aparecen cuadrados en lugar de iconos | Elige una [Nerd Font](https://www.nerdfonts.com/) en tu terminal. |
+| La portada se ve pixelada | Tu terminal no admite imágenes. Prueba con Ghostty, Kitty o iTerm2. |
+| No aparece el panel «A continuación» | Agranda la ventana a 145 columnas o más, o pulsa `c`. |
+| `surco: command not found` | Añade `~/.cargo/bin` a tu `PATH`. |
+
+Para actualizar, ejecuta `git pull` y `cargo install --path . --locked` en la carpeta del proyecto.
 
 ## Desarrollo
 
