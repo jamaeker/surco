@@ -1,6 +1,7 @@
 mod lyrics;
 pub mod ui;
 
+use crate::lang::{self, Lang};
 use crate::media_keys::{MediaKeyAction, MediaUpdate};
 use crate::models::{
     CurrentlyPlaying, PlaylistSummary, SpotifyAlbum, SpotifyArtist, SpotifyDevice, SpotifyTrack,
@@ -87,9 +88,9 @@ impl TopRange {
 
     pub fn label(self) -> &'static str {
         match self {
-            TopRange::Short => "4 semanas",
-            TopRange::Medium => "6 meses",
-            TopRange::Long => "Siempre",
+            TopRange::Short => t!("4 semanas", "4 weeks"),
+            TopRange::Medium => t!("6 meses", "6 months"),
+            TopRange::Long => t!("Siempre", "All time"),
         }
     }
 }
@@ -367,6 +368,14 @@ async fn jump_in_queue(
     client.get_currently_playing().await
 }
 
+#[cfg(not(test))]
+use crate::lang::save as save_language;
+/// Tests must not touch the user's configuration.
+#[cfg(test)]
+fn save_language(_: Lang) -> Result<()> {
+    Ok(())
+}
+
 pub struct App {
     pub client: SpotifyClient,
     pub tx: mpsc::UnboundedSender<AppEvent>,
@@ -493,7 +502,7 @@ impl App {
             table_state,
             modal: None,
             loading_count: 0,
-            status_msg: "Cargando tu biblioteca de Spotify…".to_string(),
+            status_msg: t!("Cargando tu biblioteca de Spotify…", "Loading your Spotify library…").to_string(),
             status_is_error: false,
             status_updated: Instant::now(),
             picker,
@@ -664,7 +673,7 @@ impl App {
 
     fn spawn_load_artist_albums(&mut self, artist: SpotifyArtist) {
         let Some(aid) = artist.id.clone() else {
-            self.set_status("Este grupo no tiene ID de Spotify.", true);
+            self.set_status(t!("Este grupo no tiene ID de Spotify.", "This artist has no Spotify ID."), true);
             return;
         };
         self.loading_count += 1;
@@ -838,28 +847,28 @@ impl App {
         if let Some(cp) = &self.now_playing {
             if let Some(track) = &cp.item {
                 let state_str = if cp.is_playing {
-                    "\u{f040a} Reproduciendo"
+                    t!("\u{f040a} Reproduciendo", "\u{f040a} Playing")
                 } else {
-                    "\u{f03e4} En pausa"
+                    t!("\u{f03e4} En pausa", "\u{f03e4} Paused")
                 };
                 let prog = crate::models::format_duration(self.now_playing_progress_ms());
                 let mut meta = vec![
-                    format!("Estado: {state_str} ({prog} / {})", track.duration_str()),
-                    format!("Autor: {}", track.artists_str()),
-                    format!("Disco: {}", track.album_name()),
-                    format!("Año: {}", track.release_date().unwrap_or("—")),
+                    tf!("Estado: {state_str} ({prog} / {})", "Status: {state_str} ({prog} / {})", track.duration_str()),
+                    tf!("Autor: {}", "Artist: {}", track.artists_str()),
+                    tf!("Disco: {}", "Album: {}", track.album_name()),
+                    tf!("Año: {}", "Year: {}", track.release_date().unwrap_or("—")),
                     if self.is_liked(&track.uri) {
-                        "Favoritos: \u{f02d1} En Canciones que te gustan".into()
+                        t!("Favoritos: \u{f02d1} En Canciones que te gustan", "Favorites: \u{f02d1} In Liked Songs").into()
                     } else {
-                        "Favoritos: \u{f02d5} No guardada ([f] añadir)".into()
+                        t!("Favoritos: \u{f02d5} No guardada ([f] añadir)", "Favorites: \u{f02d5} Not saved ([f] add)").into()
                     },
-                    "[f] Favorito (alternar)  ·  [A] Añadir a lista".into(),
+                    t!("[f] Favorito (alternar)  ·  [A] Añadir a lista", "[f] Toggle favorite  ·  [A] Add to playlist").into(),
                 ];
                 if track.explicit {
-                    meta.push("Etiqueta: Explícita [E]".into());
+                    meta.push(t!("Etiqueta: Explícita [E]", "Label: Explicit [E]").into());
                 }
                 return InspectorInfo {
-                    kind: "SONANDO AHORA".into(),
+                    kind: t!("SONANDO AHORA", "NOW PLAYING").into(),
                     title: track.name.clone(),
                     subtitle: track.artists_str(),
                     album_or_extra: format!("{} ({})", track.album_name(), track.release_year()),
@@ -869,13 +878,13 @@ impl App {
             }
         }
         InspectorInfo {
-            kind: "SONANDO AHORA".into(),
-            title: "Sin reproducción activa".into(),
-            subtitle: "Abre Spotify en cualquier dispositivo".into(),
+            kind: t!("SONANDO AHORA", "NOW PLAYING").into(),
+            title: t!("Sin reproducción activa", "Nothing playing").into(),
+            subtitle: t!("Abre Spotify en cualquier dispositivo", "Open Spotify on any device").into(),
             album_or_extra: String::new(),
             meta_lines: vec![
-                "Se actualiza automáticamente cada 5 s".into(),
-                "[Espacio] Reanudar · [r] Recargar".into(),
+                t!("Se actualiza automáticamente cada 5 s", "Updates automatically every 5 s").into(),
+                t!("[Espacio] Reanudar · [r] Recargar", "[Space] Resume · [r] Reload").into(),
             ],
             image_url: None,
         }
@@ -978,7 +987,7 @@ impl App {
             Some(Modal::Lyrics) => {
                 self.lyrics = self
                     .now_playing_track()
-                    .ok_or_else(|| "Sin reproducción activa".to_string())
+                    .ok_or_else(|| t!("Sin reproducción activa", "Nothing playing").to_string())
                     .and_then(|t| lyrics::load(t).map_err(|e| e.to_string()));
             }
             _ => {}
@@ -1024,7 +1033,7 @@ impl App {
         );
         self.queue_jumping = true;
         self.loading_count += 1;
-        self.set_status(format!("Saltando a «{}»…", target.name), false);
+        self.set_status(tf!("Saltando a «{}»…", "Skipping to “{}”…", target.name), false);
         let client = self.client.clone();
         let tx = self.tx.clone();
         let pref = self.preferred_device_id.clone();
@@ -1209,7 +1218,7 @@ impl App {
                 if self.top_range != range {
                     self.top_range = range;
                     self.filter_query.clear();
-                    self.set_status(format!("Cargando Top ({})…", range.label()), false);
+                    self.set_status(tf!("Cargando Top ({})…", "Loading Top ({})…", range.label()), false);
                     self.spawn_load_top(range);
                 }
             }
@@ -1244,13 +1253,13 @@ impl App {
                                 .and_then(|t| t.best_image_url())
                                 .map(str::to_string);
                             return InspectorInfo {
-                                kind: "EXPLORAR".into(),
-                                title: "Recientes".into(),
-                                subtitle: "Tu historial reciente".into(),
-                                album_or_extra: "Canciones y álbumes escuchados".into(),
+                                kind: t!("EXPLORAR", "EXPLORE").into(),
+                                title: t!("Recientes", "Recent").into(),
+                                subtitle: t!("Tu historial reciente", "Your recent history").into(),
+                                album_or_extra: t!("Canciones y álbumes escuchados", "Songs and albums you played").into(),
                                 meta_lines: vec![
-                                    "Pestañas [1] Canciones · [2] Álbumes".into(),
-                                    "Pulsa Enter para abrir".into(),
+                                    t!("Pestañas [1] Canciones · [2] Álbumes", "Tabs [1] Songs · [2] Albums").into(),
+                                    t!("Pulsa Enter para abrir", "Press Enter to open").into(),
                                 ],
                                 image_url: img,
                             };
@@ -1263,13 +1272,13 @@ impl App {
                                 .or_else(|| self.top_tracks.first().and_then(|t| t.best_image_url()))
                                 .map(str::to_string);
                             return InspectorInfo {
-                                kind: "EXPLORAR".into(),
-                                title: "Top música".into(),
-                                subtitle: format!("Periodo: {}", self.top_range.label()),
-                                album_or_extra: "Tus canciones y grupos más escuchados".into(),
+                                kind: t!("EXPLORAR", "EXPLORE").into(),
+                                title: t!("Top música", "Top music").into(),
+                                subtitle: tf!("Periodo: {}", "Period: {}", self.top_range.label()),
+                                album_or_extra: t!("Tus canciones y grupos más escuchados", "Your most played songs and artists").into(),
                                 meta_lines: vec![
-                                    "[1] Canciones · [2] Grupos".into(),
-                                    "[3] 4 sem. · [4] 6 meses · [5] Siempre".into(),
+                                    t!("[1] Canciones · [2] Grupos", "[1] Songs · [2] Artists").into(),
+                                    t!("[3] 4 sem. · [4] 6 meses · [5] Siempre", "[3] 4 weeks · [4] 6 months · [5] All time").into(),
                                 ],
                                 image_url: img,
                             };
@@ -1281,13 +1290,13 @@ impl App {
                                 .and_then(|a| a.best_image_url())
                                 .map(str::to_string);
                             return InspectorInfo {
-                                kind: "RADAR PROPIO".into(),
-                                title: "Radar de novedades".into(),
-                                subtitle: "Últimos lanzamientos de tus grupos".into(),
-                                album_or_extra: "Ordenados del más reciente al más antiguo".into(),
+                                kind: t!("RADAR PROPIO", "YOUR RADAR").into(),
+                                title: t!("Radar de novedades", "New releases").into(),
+                                subtitle: t!("Últimos lanzamientos de tus grupos", "Latest releases from your artists").into(),
+                                album_or_extra: t!("Ordenados del más reciente al más antiguo", "Newest first").into(),
                                 meta_lines: vec![
-                                    "Pulsa Enter sobre un disco/single".into(),
-                                    "para ver y reproducir sus temas".into(),
+                                    t!("Pulsa Enter sobre un disco/single", "Press Enter on an album/single").into(),
+                                    t!("para ver y reproducir sus temas", "to see and play its tracks").into(),
                                 ],
                                 image_url: img,
                             };
@@ -1302,17 +1311,17 @@ impl App {
                                 None
                             };
                             return InspectorInfo {
-                                kind: "BIBLIOTECA".into(),
-                                title: "Canciones que te gustan".into(),
+                                kind: t!("BIBLIOTECA", "LIBRARY").into(),
+                                title: t!("Canciones que te gustan", "Liked Songs").into(),
                                 subtitle: self
                                     .user
                                     .as_ref()
                                     .map(|u| u.name().to_string())
-                                    .unwrap_or_else(|| "Tu cuenta".into()),
-                                album_or_extra: "Colección personal \u{f02d1}".into(),
+                                    .unwrap_or_else(|| t!("Tu cuenta", "Your account").into()),
+                                album_or_extra: t!("Colección personal \u{f02d1}", "Personal collection \u{f02d1}").into(),
                                 meta_lines: vec![
-                                    "Pulsa Enter para abrir".into(),
-                                    "Usa / para filtrar canciones".into(),
+                                    t!("Pulsa Enter para abrir", "Press Enter to open").into(),
+                                    t!("Usa / para filtrar canciones", "Use / to filter songs").into(),
                                 ],
                                 image_url: img,
                             };
@@ -1324,26 +1333,26 @@ impl App {
                                 .and_then(|a| a.best_image_url())
                                 .map(str::to_string);
                             return InspectorInfo {
-                                kind: "BIBLIOTECA".into(),
-                                title: "Álbumes guardados".into(),
-                                subtitle: format!("{} álbumes", self.albums.len()),
-                                album_or_extra: "Discografía guardada".into(),
+                                kind: t!("BIBLIOTECA", "LIBRARY").into(),
+                                title: t!("Álbumes guardados", "Saved albums").into(),
+                                subtitle: tf!("{} álbumes", "{} albums", self.albums.len()),
+                                album_or_extra: t!("Discografía guardada", "Saved albums").into(),
                                 meta_lines: vec![
-                                    "Pulsa Enter para ver discos".into(),
-                                    "Abre cualquier disco para ver sus temas".into(),
+                                    t!("Pulsa Enter para ver discos", "Press Enter to see the albums").into(),
+                                    t!("Abre cualquier disco para ver sus temas", "Open any album to see its tracks").into(),
                                 ],
                                 image_url: img,
                             };
                         }
                         SidebarEntry::Search => {
                             return InspectorInfo {
-                                kind: "CATÁLOGO SPOTIFY".into(),
-                                title: "Buscar en Spotify".into(),
-                                subtitle: "Canciones · Álbumes · Grupos".into(),
-                                album_or_extra: "Pulsa s o Enter para buscar".into(),
+                                kind: t!("CATÁLOGO SPOTIFY", "SPOTIFY CATALOG").into(),
+                                title: t!("Buscar en Spotify", "Search Spotify").into(),
+                                subtitle: t!("Canciones · Álbumes · Grupos", "Songs · Albums · Artists").into(),
+                                album_or_extra: t!("Pulsa s o Enter para buscar", "Press s or Enter to search").into(),
                                 meta_lines: vec![
-                                    "Pestañas [1] [2] [3] para cambiar tipo".into(),
-                                    "Pulsa [a] para añadir a tus listas".into(),
+                                    t!("Pestañas [1] [2] [3] para cambiar tipo", "Tabs [1] [2] [3] to switch type").into(),
+                                    t!("Pulsa [a] para añadir a tus listas", "Press [a] to add to your playlists").into(),
                                 ],
                                 image_url: None,
                             };
@@ -1351,13 +1360,13 @@ impl App {
                         SidebarEntry::Playlist(pi) => {
                             if let Some(pl) = self.playlists.get(*pi) {
                                 let vis = match pl.public {
-                                    Some(true) => "Pública",
-                                    Some(false) => "Privada",
+                                    Some(true) => t!("Pública", "Public"),
+                                    Some(false) => t!("Privada", "Private"),
                                     None => "Playlist",
                                 };
                                 let mut meta = vec![
-                                    format!("Propietario: {}", pl.owner.name()),
-                                    format!("Canciones: {}  ·  {}", pl.total_tracks(), vis),
+                                    tf!("Propietario: {}", "Owner: {}", pl.owner.name()),
+                                    tf!("Canciones: {}  ·  {}", "Songs: {}  ·  {}", pl.total_tracks(), vis),
                                 ];
                                 let desc = pl.clean_description();
                                 if !desc.is_empty() {
@@ -1367,8 +1376,7 @@ impl App {
                                     kind: "PLAYLIST".into(),
                                     title: pl.name.clone(),
                                     subtitle: pl.owner.name().to_string(),
-                                    album_or_extra: format!(
-                                        "{} canciones · {}",
+                                    album_or_extra: tf!("{} canciones · {}", "{} songs · {}",
                                         pl.total_tracks(),
                                         vis
                                     ),
@@ -1385,13 +1393,13 @@ impl App {
         if self.is_showing_artists() {
             if let Some(artist) = self.selected_artist() {
                 return InspectorInfo {
-                    kind: "GRUPO / ARTISTA".into(),
+                    kind: t!("GRUPO / ARTISTA", "ARTIST").into(),
                     title: artist.name.clone(),
-                    subtitle: "Artista en Spotify".into(),
-                    album_or_extra: "Pulsa Enter para ver sus discos".into(),
+                    subtitle: t!("Artista en Spotify", "Artist on Spotify").into(),
+                    album_or_extra: t!("Pulsa Enter para ver sus discos", "Press Enter to see their albums").into(),
                     meta_lines: vec![
-                        "Enter: explorar discografía".into(),
-                        "1/2/3: cambiar pestaña".into(),
+                        t!("Enter: explorar discografía", "Enter: browse discography").into(),
+                        t!("1/2/3: cambiar pestaña", "1/2/3: switch tab").into(),
                     ],
                     image_url: artist.best_image_url().map(str::to_string),
                 };
@@ -1399,9 +1407,8 @@ impl App {
         } else if self.is_showing_albums() {
             if let Some(album) = self.selected_album() {
                 let mut meta = vec![
-                    format!("Artista: {}", album.artists_str()),
-                    format!(
-                        "Año: {}",
+                    tf!("Artista: {}", "Artist: {}", album.artists_str()),
+                    tf!("Año: {}", "Year: {}",
                         album
                             .release_date
                             .as_deref()
@@ -1409,33 +1416,33 @@ impl App {
                     ),
                 ];
                 if let Some(total) = album.total_tracks {
-                    meta.push(format!("Pistas: {total}"));
+                    meta.push(tf!("Pistas: {total}", "Tracks: {total}"));
                 }
-                meta.push("Enter: abrir canciones · [a]: guardar".into());
+                meta.push(t!("Enter: abrir canciones · [a]: guardar", "Enter: open songs · [a]: save").into());
                 return InspectorInfo {
-                    kind: "ÁLBUM".into(),
+                    kind: t!("ÁLBUM", "ALBUM").into(),
                     title: album.name.clone(),
                     subtitle: album.artists_str(),
-                    album_or_extra: format!("Año {}", album.release_year()),
+                    album_or_extra: tf!("Año {}", "Year {}", album.release_year()),
                     meta_lines: meta,
                     image_url: album.best_image_url().map(str::to_string),
                 };
             }
         } else if let Some(track) = self.selected_track() {
             let mut meta = vec![
-                format!("Autor: {}", track.artists_str()),
-                format!("Disco: {}", track.album_name()),
-                format!("Año: {}", track.release_date().unwrap_or("—")),
-                format!("Duración: {}", track.duration_str()),
+                tf!("Autor: {}", "Artist: {}", track.artists_str()),
+                tf!("Disco: {}", "Album: {}", track.album_name()),
+                tf!("Año: {}", "Year: {}", track.release_date().unwrap_or("—")),
+                tf!("Duración: {}", "Length: {}", track.duration_str()),
             ];
             if self.is_liked(&track.uri) {
-                meta.push("Favoritos: \u{f02d1} En Canciones que te gustan".into());
+                meta.push(t!("Favoritos: \u{f02d1} En Canciones que te gustan", "Favorites: \u{f02d1} In Liked Songs").into());
             }
             if track.explicit {
-                meta.push("Etiqueta: Explícita [E]".into());
+                meta.push(t!("Etiqueta: Explícita [E]", "Label: Explicit [E]").into());
             }
             return InspectorInfo {
-                kind: "CANCIÓN".into(),
+                kind: t!("CANCIÓN", "SONG").into(),
                 title: track.name.clone(),
                 subtitle: track.artists_str(),
                 album_or_extra: format!("{} ({})", track.album_name(), track.release_year()),
@@ -1446,10 +1453,10 @@ impl App {
 
         InspectorInfo {
             kind: "SURCO".into(),
-            title: "Sin selección".into(),
-            subtitle: "Navega con ↑/↓ o ratón".into(),
+            title: t!("Sin selección", "Nothing selected").into(),
+            subtitle: t!("Navega con ↑/↓ o ratón", "Browse with ↑/↓ or the mouse").into(),
             album_or_extra: String::new(),
-            meta_lines: vec!["Pulsa ? para ver todos los atajos".into()],
+            meta_lines: vec![t!("Pulsa ? para ver todos los atajos", "Press ? to see all shortcuts").into()],
             image_url: None,
         }
     }
@@ -1478,7 +1485,7 @@ impl App {
                             let res = match client.fetch_cover_bytes(&url).await {
                                 Ok(bytes) => tokio::task::spawn_blocking(move || {
                                     image::load_from_memory(&bytes)
-                                        .map_err(|e| format!("Error decodificando imagen: {e}"))
+                                        .map_err(|e| tf!("Error decodificando imagen: {e}", "Could not decode image: {e}"))
                                 })
                                 .await
                                 .unwrap_or_else(|e| Err(e.to_string())),
@@ -1512,39 +1519,38 @@ impl App {
                     self.tracks = vec![track];
                     self.table_state.select(Some(0));
                     self.set_status(
-                        "Mostrando la canción en reproducción ([f] Favoritos · [A] Añadir a lista).",
+                        t!("Mostrando la canción en reproducción ([f] Favoritos · [A] Añadir a lista).", "Showing the song that is playing ([f] Favorite · [A] Add to playlist)."),
                         false,
                     );
                 } else {
                     self.content_mode = ContentMode::Tracks;
                     self.tracks.clear();
                     self.table_state.select(None);
-                    self.set_status("No hay ninguna canción sonando ahora en Spotify.", false);
+                    self.set_status(t!("No hay ninguna canción sonando ahora en Spotify.", "Nothing is playing on Spotify right now."), false);
                 }
             }
             SidebarEntry::Recent => {
                 self.content_mode = ContentMode::Recent;
-                self.set_status("Cargando historial reciente…", false);
+                self.set_status(t!("Cargando historial reciente…", "Loading recent history…"), false);
                 self.spawn_load_recent();
                 self.focus = Focus::Content;
             }
             SidebarEntry::TopMusic => {
                 self.content_mode = ContentMode::TopMusic;
                 let range = self.top_range;
-                self.set_status(format!("Cargando tu Top música ({})…", range.label()), false);
+                self.set_status(tf!("Cargando tu Top música ({})…", "Loading your top music ({})…", range.label()), false);
                 self.spawn_load_top(range);
                 self.focus = Focus::Content;
             }
             SidebarEntry::ReleaseRadar => {
                 self.content_mode = ContentMode::ReleaseRadar;
                 if self.radar_albums.is_empty() {
-                    self.set_status("Construyendo tu Radar de novedades con tus grupos top…", false);
+                    self.set_status(t!("Construyendo tu Radar de novedades con tus grupos top…", "Finding new releases from your top artists…"), false);
                     self.spawn_load_radar();
                 } else {
                     self.table_state.select(Some(0));
                     self.set_status(
-                        format!(
-                            "{} lanzamientos en tu Radar (pulsa r para actualizar).",
+                        tf!("{} lanzamientos en tu Radar (pulsa r para actualizar).", "{} new releases (press r to refresh).",
                             self.radar_albums.len()
                         ),
                         false,
@@ -1555,14 +1561,14 @@ impl App {
             SidebarEntry::LikedSongs => {
                 self.content_mode = ContentMode::Tracks;
                 self.tracks.clear();
-                self.set_status("Cargando Canciones que te gustan…", false);
+                self.set_status(t!("Cargando Canciones que te gustan…", "Loading Liked Songs…"), false);
                 self.spawn_load_liked();
                 self.focus = Focus::Content;
             }
             SidebarEntry::SavedAlbums => {
                 self.content_mode = ContentMode::Albums;
                 self.albums.clear();
-                self.set_status("Cargando Álbumes guardados…", false);
+                self.set_status(t!("Cargando Álbumes guardados…", "Loading saved albums…"), false);
                 self.spawn_load_saved_albums();
                 self.focus = Focus::Content;
             }
@@ -1580,7 +1586,7 @@ impl App {
                 if let Some(pl) = self.playlists.get(pi).cloned() {
                     self.content_mode = ContentMode::Tracks;
                     self.tracks.clear();
-                    self.set_status(format!("Cargando «{}»…", pl.name), false);
+                    self.set_status(tf!("Cargando «{}»…", "Loading “{}”…", pl.name), false);
                     self.spawn_load_playlist_tracks(pl.id);
                     self.focus = Focus::Content;
                 }
@@ -1662,12 +1668,12 @@ impl App {
                         active_field: 0,
                     }));
                 } else {
-                    self.set_status("Selecciona una playlist para editarla.", true);
+                    self.set_status(t!("Selecciona una playlist para editarla.", "Select a playlist to edit it."), true);
                 }
             }
             ToolbarAction::AddToPlaylist => {
                 if self.is_showing_artists() {
-                    self.set_status("Pulsa Enter sobre el grupo para ver sus álbumes y canciones.", false);
+                    self.set_status(t!("Pulsa Enter sobre el grupo para ver sus álbumes y canciones.", "Press Enter on the artist to see their albums and songs."), false);
                 } else if self.is_showing_albums() {
                     if let Some(album) = self.selected_album().cloned() {
                         if let Some(uri) = album.uri.clone() {
@@ -1675,12 +1681,12 @@ impl App {
                             let tx = self.tx.clone();
                             let name = album.name.clone();
                             self.loading_count += 1;
-                            self.set_status(format!("Guardando álbum «{name}» en tu biblioteca…"), false);
+                            self.set_status(tf!("Guardando álbum «{name}» en tu biblioteca…", "Saving album “{name}” to your library…"), false);
                             tokio::spawn(async move {
                                 match client.save_to_library(&[uri]).await {
                                     Ok(()) => {
                                         let _ = tx.send(AppEvent::MutationDone {
-                                            message: format!("✓ Álbum «{name}» guardado en Álbumes guardados (pulsa Enter para abrir sus pistas)."),
+                                            message: tf!("✓ Álbum «{name}» guardado en Álbumes guardados (pulsa Enter para abrir sus pistas).", "✓ Album “{name}” saved to Saved albums (press Enter to open its tracks)."),
                                             refresh_playlists: false,
                                             refresh_current: false,
                                         });
@@ -1692,11 +1698,11 @@ impl App {
                             });
                         }
                     } else {
-                        self.set_status("No hay álbum seleccionado.", true);
+                        self.set_status(t!("No hay álbum seleccionado.", "No album selected."), true);
                     }
                 } else if let Some(track) = self.selected_track().cloned() {
                     if track.uri.is_empty() {
-                        self.set_status("Esta pista local no se puede añadir vía API.", true);
+                        self.set_status(t!("Esta pista local no se puede añadir vía API.", "This local track can't be added through the API."), true);
                         return;
                     }
                     self.modal = Some(Modal::AddToPlaylist(AddToPlaylistState {
@@ -1706,7 +1712,7 @@ impl App {
                         selected: 0,
                     }));
                 } else {
-                    self.set_status("Selecciona primero una canción.", true);
+                    self.set_status(t!("Selecciona primero una canción.", "Select a song first."), true);
                 }
             }
             ToolbarAction::Delete => {
@@ -1717,7 +1723,7 @@ impl App {
                             name: pl.name,
                         }));
                     } else {
-                        self.set_status("Solo puedes borrar/quitar playlists de tu biblioteca.", true);
+                        self.set_status(t!("Solo puedes borrar/quitar playlists de tu biblioteca.", "You can only delete/remove playlists from your library."), true);
                     }
                     return;
                 }
@@ -1764,7 +1770,7 @@ impl App {
                     | ContentMode::ReleaseRadar
                     | ContentMode::SearchResults => {
                         self.set_status(
-                            "En esta vista no se borra; abre una playlist o Me gusta.",
+                            t!("En esta vista no se borra; abre una playlist o Me gusta.", "Nothing can be removed in this view; open a playlist or Liked Songs."),
                             true,
                         );
                     }
@@ -1780,18 +1786,18 @@ impl App {
             }
             ToolbarAction::Refresh => {
                 self.liked_status.clear();
-                self.set_status("Recargando biblioteca…", false);
+                self.set_status(t!("Recargando biblioteca…", "Reloading library…"), false);
                 self.spawn_load_playlists();
                 self.reload_current_view();
                 self.spawn_load_now_playing();
             }
             ToolbarAction::NowPlayingFavorite => {
                 let Some(track) = self.now_playing_track().cloned() else {
-                    self.set_status("No hay ninguna canción sonando ahora.", true);
+                    self.set_status(t!("No hay ninguna canción sonando ahora.", "Nothing is playing right now."), true);
                     return;
                 };
                 if track.uri.is_empty() {
-                    self.set_status("La pista actual es local y no se puede guardar vía API.", true);
+                    self.set_status(t!("La pista actual es local y no se puede guardar vía API.", "The current track is local and can't be saved through the API."), true);
                     return;
                 }
                 let currently_liked = self.is_liked(&track.uri);
@@ -1807,13 +1813,13 @@ impl App {
                 let refresh_liked = matches!(self.active_sidebar, SidebarEntry::LikedSongs);
                 self.loading_count += 1;
                 if currently_liked {
-                    self.set_status(format!("Quitando «{title}» de Favoritos…"), false);
+                    self.set_status(tf!("Quitando «{title}» de Favoritos…", "Removing “{title}” from favorites…"), false);
                     tokio::spawn(async move {
                         match client.remove_from_library(&[uri.clone()]).await {
                             Ok(()) => {
                                 let _ = tx.send(AppEvent::LikedStatusLoaded(vec![(uri, false)]));
                                 let _ = tx.send(AppEvent::MutationDone {
-                                    message: format!("\u{f02d5} «{title} — {artist}» quitada de Favoritos."),
+                                    message: tf!("\u{f02d5} «{title} — {artist}» quitada de Favoritos.", "\u{f02d5} “{title} — {artist}” removed from favorites."),
                                     refresh_playlists: false,
                                     refresh_current: refresh_liked,
                                 });
@@ -1825,13 +1831,13 @@ impl App {
                         }
                     });
                 } else {
-                    self.set_status(format!("Añadiendo «{title}» a Favoritos…"), false);
+                    self.set_status(tf!("Añadiendo «{title}» a Favoritos…", "Adding “{title}” to favorites…"), false);
                     tokio::spawn(async move {
                         match client.save_to_library(&[uri.clone()]).await {
                             Ok(()) => {
                                 let _ = tx.send(AppEvent::LikedStatusLoaded(vec![(uri, true)]));
                                 let _ = tx.send(AppEvent::MutationDone {
-                                    message: format!("\u{f02d1} «{title} — {artist}» añadida a Favoritos."),
+                                    message: tf!("\u{f02d1} «{title} — {artist}» añadida a Favoritos.", "\u{f02d1} “{title} — {artist}” added to favorites."),
                                     refresh_playlists: false,
                                     refresh_current: refresh_liked,
                                 });
@@ -1846,11 +1852,11 @@ impl App {
             }
             ToolbarAction::NowPlayingAddToPlaylist => {
                 let Some(track) = self.now_playing_track().cloned() else {
-                    self.set_status("No hay ninguna canción sonando ahora.", true);
+                    self.set_status(t!("No hay ninguna canción sonando ahora.", "Nothing is playing right now."), true);
                     return;
                 };
                 if track.uri.is_empty() {
-                    self.set_status("La pista actual es local y no se puede añadir vía API.", true);
+                    self.set_status(t!("La pista actual es local y no se puede añadir vía API.", "The current track is local and can't be added through the API."), true);
                     return;
                 }
                 self.modal = Some(Modal::AddToPlaylist(AddToPlaylistState {
@@ -1880,10 +1886,10 @@ impl App {
                         client
                             .playback_pause(did.as_deref())
                             .await
-                            .map(|_| "\u{f03e4} Reproducción pausada".to_string())
+                            .map(|_| t!("\u{f03e4} Reproducción pausada", "\u{f03e4} Playback paused").to_string())
                     } else {
                         match client.playback_play(did.as_deref(), None, None, None).await {
-                            Ok(()) => Ok("\u{f040a} Reproducción reanudada".to_string()),
+                            Ok(()) => Ok(t!("\u{f040a} Reproducción reanudada", "\u{f040a} Playback resumed").to_string()),
                             Err(_) if has_soloist => {
                                 tokio::task::spawn_blocking(|| {
                                     let _ = soloist::ctl_activate();
@@ -1891,7 +1897,7 @@ impl App {
                                 })
                                 .await
                                 .unwrap_or_else(|e| Err(anyhow::anyhow!(e)))
-                                .map(|_| "\u{f040a} Reproducción reanudada en Soloist".to_string())
+                                .map(|_| t!("\u{f040a} Reproducción reanudada en Soloist", "\u{f040a} Playback resumed on Soloist").to_string())
                             }
                             Err(e) => Err(e),
                         }
@@ -1924,7 +1930,7 @@ impl App {
                     match client.playback_next(did.as_deref()).await {
                         Ok(()) => {
                             let _ = tx.send(AppEvent::MutationDone {
-                                message: "⏭ Siguiente canción".to_string(),
+                                message: t!("⏭ Siguiente canción", "⏭ Next song").to_string(),
                                 refresh_playlists: false,
                                 refresh_current: false,
                             });
@@ -1950,7 +1956,7 @@ impl App {
                     match client.playback_previous(did.as_deref()).await {
                         Ok(()) => {
                             let _ = tx.send(AppEvent::MutationDone {
-                                message: "⏮ Canción anterior".to_string(),
+                                message: t!("⏮ Canción anterior", "⏮ Previous song").to_string(),
                                 refresh_playlists: false,
                                 refresh_current: false,
                             });
@@ -1978,9 +1984,9 @@ impl App {
                     SoloistState::ManagedRunning | SoloistState::ExternalRunning
                 );
                 let msg = if next {
-                    "\u{f049d} Aleatorio activado"
+                    t!("\u{f049d} Aleatorio activado", "\u{f049d} Shuffle on")
                 } else {
-                    "\u{f049d} Aleatorio desactivado"
+                    t!("\u{f049d} Aleatorio desactivado", "\u{f049d} Shuffle off")
                 };
                 self.set_status(msg, false);
                 tokio::spawn(async move {
@@ -2010,9 +2016,9 @@ impl App {
                     SoloistState::ManagedRunning | SoloistState::ExternalRunning
                 );
                 let msg = match next {
-                    "context" => "\u{f0456} Repetir lista / álbum",
-                    "track" => "\u{f0458} Repetir canción actual",
-                    _ => "\u{f0456} Repetición desactivada",
+                    "context" => t!("\u{f0456} Repetir lista / álbum", "\u{f0456} Repeat playlist / album"),
+                    "track" => t!("\u{f0458} Repetir canción actual", "\u{f0458} Repeat current song"),
+                    _ => t!("\u{f0456} Repetición desactivada", "\u{f0456} Repeat off"),
                 };
                 self.set_status(msg, false);
                 let next_owned = next.to_string();
@@ -2029,7 +2035,7 @@ impl App {
             }
             ToolbarAction::Devices => {
                 self.loading_count += 1;
-                self.set_status("Buscando dispositivos Spotify Connect…", false);
+                self.set_status(t!("Buscando dispositivos Spotify Connect…", "Looking for Spotify Connect devices…"), false);
                 let client = self.client.clone();
                 let tx = self.tx.clone();
                 tokio::spawn(async move {
@@ -2060,7 +2066,7 @@ impl App {
                             self.handle_event(AppEvent::NowPlayingLoaded(cp));
                         }
                     }
-                    Err(e) => self.set_status(format!("No se pudo reproducir: {e}"), true),
+                    Err(e) => self.set_status(tf!("No se pudo reproducir: {e}", "Could not play: {e}"), true),
                 }
             }
             AppEvent::SeekError(msg) => self.set_status(msg, true),
@@ -2068,7 +2074,7 @@ impl App {
                 self.loading_count = self.loading_count.saturating_sub(1);
                 match res {
                     Ok(user) => {
-                        self.set_status(format!("Conectado como {}", user.name()), false);
+                        self.set_status(tf!("Conectado como {}", "Connected as {}", user.name()), false);
                         self.user = Some(user);
                     }
                     Err(e) => self.set_status(e, true),
@@ -2081,7 +2087,7 @@ impl App {
                         let count = list.len();
                         self.playlists = list;
                         self.rebuild_sidebar();
-                        self.set_status(format!("{count} playlists cargadas."), false);
+                        self.set_status(tf!("{count} playlists cargadas.", "{count} playlists loaded."), false);
                         self.sync_cover_for_selection();
                     }
                     Err(e) => self.set_status(e, true),
@@ -2108,7 +2114,7 @@ impl App {
                         self.tracks = tracks;
                         self.table_state.select(if n > 0 { Some(0) } else { None });
                         let _ = self.select_now_playing_in_table();
-                        self.set_status(format!("{n} canciones cargadas."), false);
+                        self.set_status(tf!("{n} canciones cargadas.", "{n} songs loaded."), false);
                         self.sync_cover_for_selection();
                     }
                     Err(e) => self.set_status(e, true),
@@ -2128,7 +2134,7 @@ impl App {
                             self.artist_albums = albums;
                         }
                         self.table_state.select(if n > 0 { Some(0) } else { None });
-                        self.set_status(format!("{n} álbumes cargados."), false);
+                        self.set_status(tf!("{n} álbumes cargados.", "{n} albums loaded."), false);
                         self.sync_cover_for_selection();
                     }
                     Err(e) => self.set_status(e, true),
@@ -2158,7 +2164,7 @@ impl App {
                         self.table_state.select(if nt > 0 { Some(0) } else { None });
                         self.focus = Focus::Content;
                         self.set_status(
-                            format!("«{query}»: {nt} canciones · {na} álbumes · {ng} grupos (pulsa 1/2/3)"),
+                            tf!("«{query}»: {nt} canciones · {na} álbumes · {ng} grupos (pulsa 1/2/3)", "“{query}”: {nt} songs · {na} albums · {ng} artists (press 1/2/3)"),
                             false,
                         );
                         self.sync_cover_for_selection();
@@ -2181,7 +2187,7 @@ impl App {
                             self.table_state.select(if len > 0 { Some(0) } else { None });
                             let _ = self.select_now_playing_in_table();
                             self.set_status(
-                                format!("Recientes: {nt} canciones · {na} álbumes (pulsa 1/2)"),
+                                tf!("Recientes: {nt} canciones · {na} álbumes (pulsa 1/2)", "Recent: {nt} songs · {na} albums (press 1/2)"),
                                 false,
                             );
                             self.sync_cover_for_selection();
@@ -2208,7 +2214,7 @@ impl App {
                             self.table_state.select(if len > 0 { Some(0) } else { None });
                             let _ = self.select_now_playing_in_table();
                             self.set_status(
-                                format!("Top ({}): {nt} canciones · {na} grupos", range.label()),
+                                tf!("Top ({}): {nt} canciones · {na} grupos", "Top ({}): {nt} songs · {na} artists", range.label()),
                                 false,
                             );
                             self.sync_cover_for_selection();
@@ -2226,7 +2232,7 @@ impl App {
                         if matches!(self.content_mode, ContentMode::ReleaseRadar) {
                             self.table_state.select(if n > 0 { Some(0) } else { None });
                             self.set_status(
-                                format!("Radar de novedades: {n} lanzamientos recientes de tus grupos."),
+                                tf!("Radar de novedades: {n} lanzamientos recientes de tus grupos.", "New releases: {n} recent releases from your artists."),
                                 false,
                             );
                             self.sync_cover_for_selection();
@@ -2360,7 +2366,7 @@ impl App {
                         return;
                     }
                 }
-                self.set_status("No hay más canciones en la cola actual.", true);
+                self.set_status(t!("No hay más canciones en la cola actual.", "There are no more songs in the current queue."), true);
             }
             AppEvent::MediaKey(action) => {
                 self.handle_media_key(action);
@@ -2495,6 +2501,7 @@ impl App {
             KeyCode::Char('L') => self.trigger_action(ToolbarAction::Lyrics),
             KeyCode::Char('q') => self.should_quit = true,
             KeyCode::Char('?') => self.trigger_action(ToolbarAction::Help),
+            KeyCode::Char('T') => self.toggle_language(),
             KeyCode::Char('/') => self.focus = Focus::Filter,
             KeyCode::Char('n') => self.trigger_action(ToolbarAction::NewPlaylist),
             KeyCode::Char('e') => self.trigger_action(ToolbarAction::EditPlaylist),
@@ -2631,24 +2638,24 @@ impl App {
 
     fn open_artist(&mut self, artist: SpotifyArtist) {
         if artist.id.as_deref().unwrap_or_default().is_empty() {
-            self.set_status("Este artista no tiene ID de Spotify.", true);
+            self.set_status(t!("Este artista no tiene ID de Spotify.", "This artist has no Spotify ID."), true);
             return;
         }
-        self.set_status(format!("Cargando discografía de {}…", artist.name), false);
+        self.set_status(tf!("Cargando discografía de {}…", "Loading discography for {}…", artist.name), false);
         self.enter_detail(ContentMode::ArtistAlbums { artist });
     }
 
     fn open_album(&mut self, album: SpotifyAlbum) {
         if album.id.as_deref().unwrap_or_default().is_empty() {
-            self.set_status("Este álbum no tiene ID de Spotify.", true);
+            self.set_status(t!("Este álbum no tiene ID de Spotify.", "This album has no Spotify ID."), true);
             return;
         }
         if matches!(&self.content_mode, ContentMode::AlbumTracks { album: current } if current.id == album.id)
         {
-            self.set_status("Ya estás en este álbum.", false);
+            self.set_status(t!("Ya estás en este álbum.", "You are already in this album."), false);
             return;
         }
-        self.set_status(format!("Cargando «{}»…", album.name), false);
+        self.set_status(tf!("Cargando «{}»…", "Loading “{}”…", album.name), false);
         self.enter_detail(ContentMode::AlbumTracks { album });
     }
 
@@ -2659,16 +2666,16 @@ impl App {
             self.selected_track()
         };
         let Some(track) = track else {
-            self.set_status("Selecciona una canción.", true);
+            self.set_status(t!("Selecciona una canción.", "Select a song."), true);
             return;
         };
         match link {
             TrackLink::Album => match track.album.clone() {
                 Some(album) => self.open_album(album),
-                None => self.set_status("Esta canción no tiene álbum disponible.", true),
+                None => self.set_status(t!("Esta canción no tiene álbum disponible.", "This song has no album available."), true),
             },
             TrackLink::Artist => match track.artists.as_slice() {
-                [] => self.set_status("Esta canción no tiene artista disponible.", true),
+                [] => self.set_status(t!("Esta canción no tiene artista disponible.", "This song has no artist available."), true),
                 [artist] => self.open_artist(artist.clone()),
                 artists => self.modal = Some(Modal::Artists(artists.to_vec(), 0)),
             },
@@ -2736,7 +2743,7 @@ impl App {
                     SoloistState::ManagedRunning | SoloistState::ExternalRunning
                 );
                 self.loading_count += 1;
-                self.set_status(format!("Iniciando «{name}»…"), false);
+                self.set_status(tf!("Iniciando «{name}»…", "Starting “{name}”…"), false);
                 tokio::spawn(async move {
                     let mut did = client.resolve_device_id(pref.as_deref()).await;
                     if did.is_none() && has_soloist {
@@ -2783,12 +2790,11 @@ impl App {
                         }
                         Err(e) => {
                             let hint = if has_soloist {
-                                "Si es tu primera vez con Soloist, ejecuta `surco soloist pair`"
+                                t!("Si es tu primera vez con Soloist, ejecuta `surco soloist pair`", "If this is your first time with Soloist, run `surco soloist pair`")
                             } else {
-                                "Ejecuta `surco soloist pair` o abre Spotify en algún dispositivo"
+                                t!("Ejecuta `surco soloist pair` o abre Spotify en algún dispositivo", "Run `surco soloist pair` or open Spotify on a device")
                             };
-                            let _ = tx.send(AppEvent::Error(format!(
-                                "No se pudo reproducir ({hint}): {e}"
+                            let _ = tx.send(AppEvent::Error(tf!("No se pudo reproducir ({hint}): {e}", "Could not play ({hint}): {e}"
                             )));
                         }
                     }
@@ -2865,8 +2871,7 @@ impl App {
                 tokio::spawn(async move {
                     let did = client.resolve_device_id(pref.as_deref()).await;
                     if let Err(e) = client.seek(pos_ms, did.as_deref()).await {
-                        let _ = tx.send(AppEvent::SeekError(format!(
-                            "No se pudo cambiar la posición: {e}"
+                        let _ = tx.send(AppEvent::SeekError(tf!("No se pudo cambiar la posición: {e}", "Could not change the position: {e}"
                         )));
                     } else {
                         tokio::time::sleep(Duration::from_millis(250)).await;
@@ -2889,7 +2894,7 @@ impl App {
             self.soloist_state,
             SoloistState::ManagedRunning | SoloistState::ExternalRunning
         );
-        self.set_status(format!("🔊 Volumen: {next}%"), false);
+        self.set_status(tf!("🔊 Volumen: {next}%", "🔊 Volume: {next}%"), false);
         tokio::spawn(async move {
             let did = client.resolve_device_id(pref.as_deref()).await;
             let res = client.set_volume(next, did.as_deref()).await;
@@ -2899,6 +2904,24 @@ impl App {
                 let _ = tx.send(AppEvent::Error(e.to_string()));
             }
         });
+    }
+
+    /// Texts are looked up on every draw, so the whole screen changes at once.
+    fn toggle_language(&mut self) {
+        let next = match lang::current() {
+            Lang::Es => Lang::En,
+            Lang::En => Lang::Es,
+        };
+        // Still switch for this session if it can't be saved.
+        let saved = save_language(next);
+        lang::set(next);
+        match saved {
+            Ok(()) => self.set_status(t!("Idioma: español", "Language: English"), false),
+            Err(e) => self.set_status(
+                tf!("No se pudo guardar el idioma: {e}", "Could not save the language: {e}"),
+                true,
+            ),
+        }
     }
 
     fn handle_modal_key(&mut self, key: KeyEvent) {
@@ -2942,6 +2965,9 @@ impl App {
                 }
             }
             Modal::Help => {
+                if key.code == KeyCode::Char('T') {
+                    self.toggle_language();
+                }
                 if !matches!(
                     key.code,
                     KeyCode::Esc | KeyCode::Enter | KeyCode::Char('?') | KeyCode::Char('q')
@@ -2965,7 +2991,7 @@ impl App {
                     let tx = self.tx.clone();
                     let client = self.client.clone();
                     self.loading_count += 1;
-                    self.set_status("Activando Soloist (Surco)…", false);
+                    self.set_status(t!("Activando Soloist (Surco)…", "Activating Soloist (Surco)…"), false);
                     tokio::spawn(async move {
                         let r = tokio::task::spawn_blocking(soloist::ctl_activate)
                             .await
@@ -2973,7 +2999,7 @@ impl App {
                         match r {
                             Ok(()) => {
                                 let _ = tx.send(AppEvent::MutationDone {
-                                    message: "✓ Soloist (Surco) activado como salida de audio.".into(),
+                                    message: t!("✓ Soloist (Surco) activado como salida de audio.", "✓ Soloist (Surco) is now the audio output.").into(),
                                     refresh_playlists: false,
                                     refresh_current: false,
                                 });
@@ -2996,12 +3022,12 @@ impl App {
                             let tx = self.tx.clone();
                             let name = dev.name.clone();
                             self.loading_count += 1;
-                            self.set_status(format!("Cambiando salida a «{name}»…"), false);
+                            self.set_status(tf!("Cambiando salida a «{name}»…", "Switching output to “{name}”…"), false);
                             tokio::spawn(async move {
                                 match client.transfer_playback(&did, true).await {
                                     Ok(()) => {
                                         let _ = tx.send(AppEvent::MutationDone {
-                                            message: format!("🔊 Reproduciendo en «{name}»."),
+                                            message: tf!("🔊 Reproduciendo en «{name}».", "🔊 Playing on “{name}”."),
                                             refresh_playlists: false,
                                             refresh_current: false,
                                         });
@@ -3028,7 +3054,7 @@ impl App {
                     let trimmed = query.trim().to_string();
                     if !trimmed.is_empty() {
                         self.set_status(
-                            format!("Buscando canciones, álbumes y grupos para «{trimmed}»…"),
+                            tf!("Buscando canciones, álbumes y grupos para «{trimmed}»…", "Searching songs, albums and artists for “{trimmed}”…"),
                             false,
                         );
                         self.spawn_search(trimmed);
@@ -3063,7 +3089,7 @@ impl App {
                 KeyCode::Enter => {
                     let name = form.name.trim().to_string();
                     if name.is_empty() {
-                        self.set_status("El nombre de la playlist no puede estar vacío.", true);
+                        self.set_status(t!("El nombre de la playlist no puede estar vacío.", "The playlist name can't be empty."), true);
                         self.modal = Some(Modal::CreateOrEditPlaylist(form));
                         return;
                     }
@@ -3074,7 +3100,7 @@ impl App {
                     self.loading_count += 1;
 
                     if let Some(edit_id) = form.editing_id {
-                        self.set_status(format!("Actualizando «{name}»…"), false);
+                        self.set_status(tf!("Actualizando «{name}»…", "Updating “{name}”…"), false);
                         tokio::spawn(async move {
                             match client
                                 .update_playlist(&edit_id, Some(&name), Some(&desc), Some(public))
@@ -3082,7 +3108,7 @@ impl App {
                             {
                                 Ok(()) => {
                                     let _ = tx.send(AppEvent::MutationDone {
-                                        message: format!("✓ Playlist «{name}» actualizada."),
+                                        message: tf!("✓ Playlist «{name}» actualizada.", "✓ Playlist “{name}” updated."),
                                         refresh_playlists: true,
                                         refresh_current: false,
                                     });
@@ -3093,12 +3119,12 @@ impl App {
                             }
                         });
                     } else {
-                        self.set_status(format!("Creando «{name}»…"), false);
+                        self.set_status(tf!("Creando «{name}»…", "Creating “{name}”…"), false);
                         tokio::spawn(async move {
                             match client.create_playlist(&name, &desc, public).await {
                                 Ok(pl) => {
                                     let _ = tx.send(AppEvent::MutationDone {
-                                        message: format!("✓ Playlist «{}» creada.", pl.name),
+                                        message: tf!("✓ Playlist «{}» creada.", "✓ Playlist “{}” created.", pl.name),
                                         refresh_playlists: true,
                                         refresh_current: false,
                                     });
@@ -3138,7 +3164,7 @@ impl App {
             Modal::AddToPlaylist(mut state) => {
                 let q = state.filter.trim().to_lowercase();
                 let targets: Vec<(Option<String>, String)> = {
-                    let mut v = vec![(None, "\u{f02d1} Canciones que te gustan (Me gusta)".to_string())];
+                    let mut v = vec![(None, t!("\u{f02d1} Canciones que te gustan (Me gusta)", "\u{f02d1} Liked Songs").to_string())];
                     for pl in self.writable_playlists() {
                         if q.is_empty() || pl.name.to_lowercase().contains(&q) {
                             v.push((Some(pl.id.clone()), pl.name.clone()));
@@ -3176,7 +3202,7 @@ impl App {
                             let uris = state.track_uris.clone();
                             let label = state.label.clone();
                             self.loading_count += 1;
-                            self.set_status(format!("Añadiendo a «{pl_name}»…"), false);
+                            self.set_status(tf!("Añadiendo a «{pl_name}»…", "Adding to “{pl_name}”…"), false);
 
                             tokio::spawn(async move {
                                 let is_liked_target = pl_id_opt.is_none();
@@ -3191,7 +3217,7 @@ impl App {
                                             let _ = tx.send(AppEvent::LikedStatusLoaded(pairs));
                                         }
                                         let _ = tx.send(AppEvent::MutationDone {
-                                            message: format!("✓ Añadido «{label}» a «{pl_name}»"),
+                                            message: tf!("✓ Añadido «{label}» a «{pl_name}»", "✓ Added “{label}” to “{pl_name}”"),
                                             refresh_playlists: true,
                                             refresh_current: false,
                                         });
@@ -3210,7 +3236,7 @@ impl App {
             }
             Modal::ConfirmDelete(target) => match key.code {
                 KeyCode::Esc | KeyCode::Char('n') | KeyCode::Char('N') => {
-                    self.set_status("Borrado cancelado.", false);
+                    self.set_status(t!("Borrado cancelado.", "Removal cancelled."), false);
                 }
                 KeyCode::Enter
                 | KeyCode::Char('s')
@@ -3222,13 +3248,12 @@ impl App {
                     self.loading_count += 1;
                     match target {
                         DeleteTarget::Playlist { id, name } => {
-                            self.set_status(format!("Eliminando playlist «{name}»…"), false);
+                            self.set_status(tf!("Eliminando playlist «{name}»…", "Removing playlist “{name}”…"), false);
                             tokio::spawn(async move {
                                 match client.delete_playlist(&id).await {
                                     Ok(()) => {
                                         let _ = tx.send(AppEvent::MutationDone {
-                                            message: format!(
-                                                "✓ Playlist «{name}» eliminada de tu biblioteca."
+                                            message: tf!("✓ Playlist «{name}» eliminada de tu biblioteca.", "✓ Playlist “{name}” removed from your library."
                                             ),
                                             refresh_playlists: true,
                                             refresh_current: false,
@@ -3246,7 +3271,7 @@ impl App {
                             uri,
                             title,
                         } => {
-                            self.set_status(format!("Quitando «{title}»…"), false);
+                            self.set_status(tf!("Quitando «{title}»…", "Removing “{title}”…"), false);
                             tokio::spawn(async move {
                                 match client
                                     .remove_tracks_from_playlist(&playlist_id, &[uri])
@@ -3254,8 +3279,7 @@ impl App {
                                 {
                                     Ok(()) => {
                                         let _ = tx.send(AppEvent::MutationDone {
-                                            message: format!(
-                                                "✓ Quitada «{title}» de «{playlist_name}»."
+                                            message: tf!("✓ Quitada «{title}» de «{playlist_name}».", "✓ Removed “{title}” from “{playlist_name}”."
                                             ),
                                             refresh_playlists: true,
                                             refresh_current: true,
@@ -3268,13 +3292,13 @@ impl App {
                             });
                         }
                         DeleteTarget::LikedTrack { uri, title } => {
-                            self.set_status(format!("Quitando «{title}» de Me gusta…"), false);
+                            self.set_status(tf!("Quitando «{title}» de Me gusta…", "Removing “{title}” from Liked Songs…"), false);
                             tokio::spawn(async move {
                                 match client.remove_from_library(&[uri.clone()]).await {
                                     Ok(()) => {
                                         let _ = tx.send(AppEvent::LikedStatusLoaded(vec![(uri, false)]));
                                         let _ = tx.send(AppEvent::MutationDone {
-                                            message: format!("✓ Quitada «{title}» de Me gusta."),
+                                            message: tf!("✓ Quitada «{title}» de Me gusta.", "✓ Removed “{title}” from Liked Songs."),
                                             refresh_playlists: false,
                                             refresh_current: true,
                                         });
@@ -3286,13 +3310,12 @@ impl App {
                             });
                         }
                         DeleteTarget::SavedAlbum { uri, name } => {
-                            self.set_status(format!("Quitando álbum «{name}»…"), false);
+                            self.set_status(tf!("Quitando álbum «{name}»…", "Removing album “{name}”…"), false);
                             tokio::spawn(async move {
                                 match client.remove_from_library(&[uri]).await {
                                     Ok(()) => {
                                         let _ = tx.send(AppEvent::MutationDone {
-                                            message: format!(
-                                                "✓ Álbum «{name}» quitado de tu biblioteca."
+                                            message: tf!("✓ Álbum «{name}» quitado de tu biblioteca.", "✓ Album “{name}” removed from your library."
                                             ),
                                             refresh_playlists: false,
                                             refresh_current: true,
@@ -3584,7 +3607,7 @@ pub async fn run_tui_with_media(
     media_action_rx: Option<mpsc::UnboundedReceiver<MediaKeyAction>>,
 ) -> Result<()> {
     if !client.auth().has_token() {
-        eprintln!("No hay sesión activa de Spotify. Iniciando login OAuth…");
+        eprintln!("{}", tf!("No hay sesión activa de Spotify. Iniciando login OAuth…", "You are not logged in to Spotify. Starting OAuth login…"));
         client.login().await?;
     }
 

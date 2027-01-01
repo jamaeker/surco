@@ -129,21 +129,21 @@ fn str_arg<'a>(args: &'a Value, key: &str) -> Result<&'a str> {
     args.get(key)
         .and_then(|v| v.as_str())
         .filter(|s| !s.trim().is_empty())
-        .ok_or_else(|| anyhow!("Falta el parámetro obligatorio '{key}'"))
+        .ok_or_else(|| anyhow!("{}", tf!("Falta el parámetro obligatorio '{key}'", "Missing required parameter '{key}'")))
 }
 
 fn str_vec_arg(args: &Value, key: &str) -> Result<Vec<String>> {
     let arr = args
         .get(key)
         .and_then(|v| v.as_array())
-        .ok_or_else(|| anyhow!("Falta el array obligatorio '{key}'"))?;
+        .ok_or_else(|| anyhow!("{}", tf!("Falta el array obligatorio '{key}'", "Missing required array '{key}'")))?;
     let out: Vec<String> = arr
         .iter()
         .filter_map(|v| v.as_str().map(|s| s.trim().to_string()))
         .filter(|s| !s.is_empty())
         .collect();
     if out.is_empty() {
-        return Err(anyhow!("El array '{key}' no puede estar vacío"));
+        return Err(anyhow!("{}", tf!("El array '{key}' no puede estar vacío", "Array '{key}' can't be empty")));
     }
     Ok(out)
 }
@@ -239,11 +239,11 @@ async fn dispatch_tool(client: &SpotifyClient, name: &str, args: &Value) -> Resu
             let range_start = args
                 .get("range_start")
                 .and_then(|v| v.as_u64())
-                .ok_or_else(|| anyhow!("Falta 'range_start'"))? as usize;
+                .ok_or_else(|| anyhow!("{}", tf!("Falta 'range_start'", "Missing 'range_start'")))? as usize;
             let insert_before = args
                 .get("insert_before")
                 .and_then(|v| v.as_u64())
-                .ok_or_else(|| anyhow!("Falta 'insert_before'"))? as usize;
+                .ok_or_else(|| anyhow!("{}", tf!("Falta 'insert_before'", "Missing 'insert_before'")))? as usize;
             let range_length = args
                 .get("range_length")
                 .and_then(|v| v.as_u64())
@@ -404,11 +404,11 @@ async fn dispatch_tool(client: &SpotifyClient, name: &str, args: &Value) -> Resu
                 "pause" => client.playback_pause(did.as_deref()).await?,
                 "next" => client.playback_next(did.as_deref()).await?,
                 "previous" => client.playback_previous(did.as_deref()).await?,
-                other => return Err(anyhow!("Acción no soportada: {other}")),
+                other => return Err(anyhow!("{}", tf!("Acción no soportada: {other}", "Unsupported action: {other}"))),
             }
             Ok(json!({ "ok": true, "action": action }))
         }
-        _ => Err(anyhow!("Tool desconocida: {name}")),
+        _ => Err(anyhow!("{}", tf!("Tool desconocida: {name}", "Unknown tool: {name}"))),
     }
 }
 
@@ -416,41 +416,41 @@ fn tool_definitions() -> Vec<Value> {
     vec![
         json!({
             "name": "get_me",
-            "description": "Obtiene el perfil del usuario actual de Spotify.",
+            "description": t!("Obtiene el perfil del usuario actual de Spotify.", "Gets the current Spotify user's profile."),
             "inputSchema": { "type": "object", "properties": {} }
         }),
         json!({
             "name": "list_playlists",
-            "description": "Lista todas las playlists de la biblioteca del usuario en Spotify.",
+            "description": t!("Lista todas las playlists de la biblioteca del usuario en Spotify.", "Lists all playlists in the user's Spotify library."),
             "inputSchema": { "type": "object", "properties": {} }
         }),
         json!({
             "name": "get_playlist_tracks",
-            "description": "Lista las canciones de una playlist por su playlist_id.",
+            "description": t!("Lista las canciones de una playlist por su playlist_id.", "Lists the songs in a playlist by playlist_id."),
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "playlist_id": { "type": "string", "description": "ID de la playlist de Spotify" }
+                    "playlist_id": { "type": "string", "description": t!("ID de la playlist de Spotify", "Spotify playlist ID") }
                 },
                 "required": ["playlist_id"]
             }
         }),
         json!({
             "name": "create_playlist",
-            "description": "Crea una nueva playlist en la cuenta del usuario.",
+            "description": t!("Crea una nueva playlist en la cuenta del usuario.", "Creates a playlist in the user's account."),
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "name": { "type": "string", "description": "Nombre de la playlist" },
-                    "description": { "type": "string", "description": "Descripción opcional" },
-                    "public": { "type": "boolean", "description": "true = pública, false = privada (por defecto false)" }
+                    "name": { "type": "string", "description": t!("Nombre de la playlist", "Playlist name") },
+                    "description": { "type": "string", "description": t!("Descripción opcional", "Optional description") },
+                    "public": { "type": "boolean", "description": t!("true = pública, false = privada (por defecto false)", "true = public, false = private (default false)") }
                 },
                 "required": ["name"]
             }
         }),
         json!({
             "name": "update_playlist",
-            "description": "Modifica el nombre, descripción o visibilidad de una playlist.",
+            "description": t!("Modifica el nombre, descripción o visibilidad de una playlist.", "Changes a playlist's name, description or visibility."),
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -464,18 +464,18 @@ fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "delete_playlist",
-            "description": "Elimina/deja de seguir una playlist de la biblioteca del usuario (DELETE /me/library).",
+            "description": t!("Elimina/deja de seguir una playlist de la biblioteca del usuario (DELETE /me/library).", "Deletes/unfollows a playlist in the user's library (DELETE /me/library)."),
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "playlist_id": { "type": "string", "description": "ID o URI de la playlist" }
+                    "playlist_id": { "type": "string", "description": t!("ID o URI de la playlist", "Playlist ID or URI") }
                 },
                 "required": ["playlist_id"]
             }
         }),
         json!({
             "name": "add_tracks_to_playlist",
-            "description": "Añade una o más canciones (por Spotify URI, p.ej. spotify:track:...) a una playlist.",
+            "description": t!("Añade una o más canciones (por Spotify URI, p.ej. spotify:track:...) a una playlist.", "Adds one or more songs (by Spotify URI, e.g. spotify:track:...) to a playlist."),
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -487,7 +487,7 @@ fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "remove_tracks_from_playlist",
-            "description": "Quita una o más canciones (por Spotify URI) de una playlist.",
+            "description": t!("Quita una o más canciones (por Spotify URI) de una playlist.", "Removes one or more songs (by Spotify URI) from a playlist."),
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -499,7 +499,7 @@ fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "reorder_playlist_tracks",
-            "description": "Reordena pistas dentro de una playlist.",
+            "description": t!("Reordena pistas dentro de una playlist.", "Reorders tracks within a playlist."),
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -513,27 +513,27 @@ fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "list_liked_tracks",
-            "description": "Lista las canciones guardadas en 'Canciones que te gustan'.",
+            "description": t!("Lista las canciones guardadas en 'Canciones que te gustan'.", "Lists the songs saved in 'Liked Songs'."),
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "limit": { "type": "integer", "description": "Máximo de canciones (por defecto 50, máx 500)" }
+                    "limit": { "type": "integer", "description": t!("Máximo de canciones (por defecto 50, máx 500)", "Maximum number of songs (default 50, max 500)") }
                 }
             }
         }),
         json!({
             "name": "list_saved_albums",
-            "description": "Lista los álbumes guardados en la biblioteca del usuario.",
+            "description": t!("Lista los álbumes guardados en la biblioteca del usuario.", "Lists the albums saved in the user's library."),
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "limit": { "type": "integer", "description": "Máximo de álbumes (por defecto 50)" }
+                    "limit": { "type": "integer", "description": t!("Máximo de álbumes (por defecto 50)", "Maximum number of albums (default 50)") }
                 }
             }
         }),
         json!({
             "name": "get_album_tracks",
-            "description": "Lista las pistas de un álbum concreto por su album_id.",
+            "description": t!("Lista las pistas de un álbum concreto por su album_id.", "Lists the tracks of an album by album_id."),
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -544,7 +544,7 @@ fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "save_to_library",
-            "description": "Guarda canciones, álbumes o playlists en la biblioteca del usuario (URIs spotify:track:..., spotify:album:..., spotify:playlist:...).",
+            "description": t!("Guarda canciones, álbumes o playlists en la biblioteca del usuario (URIs spotify:track:..., spotify:album:..., spotify:playlist:...).", "Saves songs, albums or playlists to the user's library (URIs spotify:track:..., spotify:album:..., spotify:playlist:...)."),
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -555,7 +555,7 @@ fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "remove_from_library",
-            "description": "Quita canciones, álbumes o playlists de la biblioteca del usuario por URI.",
+            "description": t!("Quita canciones, álbumes o playlists de la biblioteca del usuario por URI.", "Removes songs, albums or playlists from the user's library by URI."),
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -566,31 +566,31 @@ fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "search_spotify",
-            "description": "Busca canciones, álbumes o artistas en el catálogo de Spotify.",
+            "description": t!("Busca canciones, álbumes o artistas en el catálogo de Spotify.", "Searches songs, albums or artists in the Spotify catalog."),
             "inputSchema": {
                 "type": "object",
                 "properties": {
                     "query": { "type": "string" },
-                    "types": { "type": "string", "description": "Coma-separados: track,album,artist (por defecto track,album,artist)" },
-                    "limit": { "type": "integer", "description": "Resultados por tipo (1-10, por defecto 10)" }
+                    "types": { "type": "string", "description": t!("Coma-separados: track,album,artist (por defecto track,album,artist)", "Comma-separated: track,album,artist (default track,album,artist)") },
+                    "limit": { "type": "integer", "description": t!("Resultados por tipo (1-10, por defecto 10)", "Results per type (1-10, default 10)") }
                 },
                 "required": ["query"]
             }
         }),
         json!({
             "name": "get_currently_playing",
-            "description": "Devuelve la canción que se está reproduciendo actualmente en Spotify.",
+            "description": t!("Devuelve la canción que se está reproduciendo actualmente en Spotify.", "Returns the song currently playing on Spotify."),
             "inputSchema": { "type": "object", "properties": {} }
         }),
         json!({
             "name": "playback_control",
-            "description": "Controla la reproducción en el dispositivo activo de Spotify (play, pause, next, previous).",
+            "description": t!("Controla la reproducción en el dispositivo activo de Spotify (play, pause, next, previous).", "Controls playback on the active Spotify device (play, pause, next, previous)."),
             "inputSchema": {
                 "type": "object",
                 "properties": {
                     "action": { "type": "string", "enum": ["play", "pause", "next", "previous"] },
-                    "context_uri": { "type": "string", "description": "URI opcional de álbum/playlist para play" },
-                    "uris": { "type": "array", "items": { "type": "string" }, "description": "URIs opcionales de pistas para play" }
+                    "context_uri": { "type": "string", "description": t!("URI opcional de álbum/playlist para play", "Optional album/playlist URI for play") },
+                    "uris": { "type": "array", "items": { "type": "string" }, "description": t!("URIs opcionales de pistas para play", "Optional track URIs for play") }
                 },
                 "required": ["action"]
             }

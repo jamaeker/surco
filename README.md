@@ -25,7 +25,7 @@ surco         # abre la interfaz
 
 Los detalles de cada paso están más abajo. Si algo falla, mira [Solución de problemas](#solución-de-problemas).
 
-> Proyecto personal no oficial, sin relación con Spotify. La interfaz está en español.
+> Proyecto personal no oficial, sin relación con Spotify. La interfaz está en español e inglés.
 
 ## Requisitos
 
@@ -51,6 +51,18 @@ El asistente te pide el Client ID, lo guarda y abre el navegador para que autori
 También puedes indicar el Client ID con la variable `SPOTIFY_CLIENT_ID` o la opción `--client-id`, que tienen prioridad sobre el guardado. Para volver a iniciar sesión, usa `surco login`.
 
 Las apps personales de Spotify admiten hasta cinco usuarios autorizados y son para uso no comercial. Por eso cada persona debe usar la suya.
+
+### Idioma
+
+Surco usa el idioma del sistema: español si lo tienes en español e inglés en los demás casos. Para cambiarlo, pulsa `T` dentro de la app o ejecuta:
+
+```bash
+surco language en   # o es
+```
+
+La elección se guarda. Para una sola ejecución, usa `--lang en` o la variable `SURCO_LANG`.
+
+> **English:** the interface is also available in English. Press `T` inside the app or run `surco language en`.
 
 ### Dónde se guardan tus datos
 
@@ -112,6 +124,7 @@ Casi todo funciona también con el ratón: botones, pestañas, cabeceras, nombre
 | `n` / `e` | Crear / editar una playlist |
 | `d` | Borrar una playlist o quitar una canción o un álbum (pide confirmación) |
 | `r` | Recargar |
+| `T` | Cambiar el idioma entre español e inglés |
 | `?` / `q` | Ayuda / salir |
 
 ### Reproductor y acciones

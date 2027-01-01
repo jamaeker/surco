@@ -26,12 +26,28 @@ pub const SCOPES: &str = concat!(
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct AppConfig {
     pub client_id: Option<String>,
+    /// Interface language: "es" or "en".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub language: Option<String>,
+}
+
+pub fn load_config() -> Result<AppConfig> {
+    let path = config_path()?;
+    if !path.exists() {
+        return Ok(AppConfig::default());
+    }
+    serde_json::from_str(&fs::read_to_string(&path)?)
+        .with_context(|| tf!("Configuración no válida en {}", "Invalid configuration in {}", path.display()))
+}
+
+pub fn save_config(cfg: &AppConfig) -> Result<()> {
+    write_private(&config_path()?, &serde_json::to_string_pretty(cfg)?)
 }
 
 pub fn config_dir() -> Result<PathBuf> {
     let base = dirs::config_dir()
         .or_else(|| dirs::home_dir().map(|h| h.join(".config")))
-        .context("No se pudo determinar el directorio de configuración")?;
+        .context(t!("No se pudo determinar el directorio de configuración", "Could not find the configuration directory"))?;
     let dir = base.join("surco");
     fs::create_dir_all(&dir)?;
     Ok(dir)
@@ -40,7 +56,7 @@ pub fn config_dir() -> Result<PathBuf> {
 pub fn cache_dir() -> Result<PathBuf> {
     let base = dirs::cache_dir()
         .or_else(|| dirs::home_dir().map(|h| h.join(".cache")))
-        .context("No se pudo determinar el directorio de caché")?;
+        .context(t!("No se pudo determinar el directorio de caché", "Could not find the cache directory"))?;
     let dir = base.join("surco").join("covers");
     fs::create_dir_all(&dir)?;
     Ok(dir)
@@ -62,13 +78,7 @@ pub fn resolve_client_id(cli_override: Option<&str>) -> Result<Option<String>> {
             return parse_client_id(candidate).map(Some);
         }
     }
-    let path = config_path()?;
-    if !path.exists() {
-        return Ok(None);
-    }
-    let cfg: AppConfig = serde_json::from_str(&fs::read_to_string(&path)?)
-        .with_context(|| format!("Configuración no válida en {}", path.display()))?;
-    match cfg.client_id {
+    match load_config()?.client_id {
         Some(id) if !id.trim().is_empty() => parse_client_id(&id).map(Some),
         _ => Ok(None),
     }
@@ -77,7 +87,7 @@ pub fn resolve_client_id(cli_override: Option<&str>) -> Result<Option<String>> {
 pub fn parse_client_id(raw: &str) -> Result<String> {
     let id = raw.trim();
     if id.len() != 32 || !id.chars().all(|c| c.is_ascii_hexdigit()) {
-        bail!("El Client ID de Spotify debe tener 32 caracteres hexadecimales (0-9, a-f)");
+        bail!("{}", tf!("El Client ID de Spotify debe tener 32 caracteres hexadecimales (0-9, a-f)", "The Spotify Client ID must be 32 hexadecimal characters (0-9, a-f)"));
     }
     Ok(id.to_ascii_lowercase())
 }
@@ -86,17 +96,17 @@ pub fn parse_client_id(raw: &str) -> Result<String> {
 pub fn run_setup() -> Result<String> {
     if !std::io::stdin().is_terminal() {
         bail!(
-            "Falta el Client ID de Spotify. Ejecuta `surco setup` en una terminal \
-             o define SPOTIFY_CLIENT_ID"
-        );
+            "{}", tf!("Falta el Client ID de Spotify. Ejecuta `surco setup` en una terminal \
+             o define SPOTIFY_CLIENT_ID", "The Spotify Client ID is missing. Run `surco setup` in a terminal or set SPOTIFY_CLIENT_ID"
+        ));
     }
-    println!("Configuración de Surco");
-    println!("Necesitas tu propia app de Spotify (gratuita, con una cuenta Premium):\n");
-    println!("  1. Entra en {DASHBOARD_URL} y pulsa «Create app».");
-    println!("  2. Pon el nombre y la descripción que quieras.");
-    println!("  3. En «Redirect URIs» añade exactamente: {REDIRECT_URI}");
-    println!("  4. Si te pide elegir una API, marca «Web API». Acepta los términos y guarda.");
-    println!("  5. Copia el «Client ID». No hace falta el «Client secret».\n");
+    println!("{}", tf!("Configuración de Surco", "Surco setup"));
+    println!("{}", tf!("Necesitas tu propia app de Spotify (gratuita, con una cuenta Premium):\n", "You need your own Spotify app (free, with a Premium account):\n"));
+    println!("{}", tf!("  1. Entra en {DASHBOARD_URL} y pulsa «Create app».", "  1. Go to {DASHBOARD_URL} and click “Create app”."));
+    println!("{}", tf!("  2. Pon el nombre y la descripción que quieras.", "  2. Enter any name and description."));
+    println!("{}", tf!("  3. En «Redirect URIs» añade exactamente: {REDIRECT_URI}", "  3. Under “Redirect URIs”, add exactly: {REDIRECT_URI}"));
+    println!("{}", tf!("  4. Si te pide elegir una API, marca «Web API». Acepta los términos y guarda.", "  4. If asked to choose an API, tick “Web API”. Accept the terms and save."));
+    println!("{}", tf!("  5. Copia el «Client ID». No hace falta el «Client secret».\n", "  5. Copy the “Client ID”. You don't need the “Client secret”.\n"));
     let _ = open::that(DASHBOARD_URL);
     let client_id = loop {
         match parse_client_id(&prompt("Client ID: ")?) {
@@ -105,11 +115,11 @@ pub fn run_setup() -> Result<String> {
         }
     };
     let path = config_path()?;
-    let cfg = AppConfig {
-        client_id: Some(client_id.clone()),
-    };
-    write_private(&path, &serde_json::to_string_pretty(&cfg)?)?;
-    println!("Guardado en {}\n", path.display());
+    // Keep the other settings. A broken file is replaced: this is how to repair it.
+    let mut cfg = load_config().unwrap_or_default();
+    cfg.client_id = Some(client_id.clone());
+    save_config(&cfg)?;
+    println!("{}", tf!("Guardado en {}\n", "Saved to {}\n", path.display()));
     Ok(client_id)
 }
 
@@ -118,7 +128,7 @@ pub fn prompt(label: &str) -> Result<String> {
     std::io::stdout().flush()?;
     let mut line = String::new();
     if std::io::stdin().read_line(&mut line)? == 0 {
-        bail!("Configuración cancelada");
+        bail!("{}", tf!("Configuración cancelada", "Setup cancelled"));
     }
     Ok(line.trim().to_string())
 }

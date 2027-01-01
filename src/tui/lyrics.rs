@@ -18,13 +18,13 @@ pub fn load(track: &SpotifyTrack) -> Result<Lyrics> {
         .unwrap_or(named);
     ensure!(
         path.is_file(),
-        "Guarda tu archivo LRC en\n{}\ny pulsa [r] para cargarlo.",
-        path.display()
+        "{}",
+        tf!("Guarda tu archivo LRC en\n{}\ny pulsa [r] para cargarlo.", "Save your LRC file to\n{}\nand press [r] to load it.", path.display())
     );
     let lines = parse(&fs::read_to_string(path)?);
     ensure!(
         !lines.is_empty(),
-        "El archivo no contiene marcas de tiempo [mm:ss.xx]."
+        t!("El archivo no contiene marcas de tiempo [mm:ss.xx].", "The file has no [mm:ss.xx] timestamps.")
     );
     Ok(lines)
 }

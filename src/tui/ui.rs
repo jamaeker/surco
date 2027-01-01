@@ -165,7 +165,7 @@ pub fn draw(f: &mut Frame, app: &mut App) {
             .border_type(BorderType::Rounded)
             .border_style(Style::default().fg(SPOTIFY_GREEN))
             .style(Style::default().bg(SURFACE_DARK))
-            .title(" Elegir artista ")
+            .title(t!(" Elegir artista ", " Choose artist "))
             .title_bottom(" ↑/↓ · Enter · Esc ");
         let inner = block.inner(popup);
         f.render_widget(block, popup);
@@ -225,7 +225,7 @@ fn draw_now_playing_bar(f: &mut Frame, app: &mut App, area: Rect) {
         .user
         .as_ref()
         .map(|u| u.name().to_string())
-        .unwrap_or_else(|| "Conectando…".to_string());
+        .unwrap_or_else(|| t!("Conectando…", "Connecting…").to_string());
 
     let device_badge = app
         .now_playing
@@ -236,8 +236,8 @@ fn draw_now_playing_bar(f: &mut Frame, app: &mut App, area: Rect) {
             SoloistState::ManagedRunning | SoloistState::ExternalRunning => {
                 format!("Vol {}% · Soloist", app.current_volume)
             }
-            SoloistState::NeedsSetup(_) => "Soloist sin configurar".to_string(),
-            SoloistState::NotInstalled => "Sin Soloist".to_string(),
+            SoloistState::NeedsSetup(_) => t!("Soloist sin configurar", "Soloist not set up").to_string(),
+            SoloistState::NotInstalled => t!("Sin Soloist", "No Soloist").to_string(),
         });
 
     let header_title = if area.width >= 95 {
@@ -276,7 +276,7 @@ fn draw_now_playing_bar(f: &mut Frame, app: &mut App, area: Rect) {
         } else {
             (
                 "\u{f04db}",
-                "Sin reproducción activa".to_string(),
+                t!("Sin reproducción activa", "Nothing playing").to_string(),
                 String::new(),
                 String::new(),
                 0,
@@ -286,7 +286,7 @@ fn draw_now_playing_bar(f: &mut Frame, app: &mut App, area: Rect) {
     } else {
         (
             "\u{f04db}",
-            "Sin reproducción activa".to_string(),
+            t!("Sin reproducción activa", "Nothing playing").to_string(),
             String::new(),
             String::new(),
             0,
@@ -327,9 +327,9 @@ fn draw_now_playing_bar(f: &mut Frame, app: &mut App, area: Rect) {
         ("\u{f04ad}", "", "", PlaybackNext, TEXT_MUTED, SURFACE_HIGHLIGHT),
         ("\u{f075e}", "", "", VolumeDown, TEXT_MUTED, SURFACE_HIGHLIGHT),
         ("\u{f075d}", "", "", VolumeUp, TEXT_MUTED, SURFACE_HIGHLIGHT),
-        ("\u{f04c3}", "Disp", "D", Devices, TEXT_PRIMARY, SURFACE_HIGHLIGHT),
+        ("\u{f04c3}", t!("Disp", "Device"), "D", Devices, TEXT_PRIMARY, SURFACE_HIGHLIGHT),
         (fav_icon, "Fav", "f", NowPlayingFavorite, fav_fg, fav_bg),
-        ("\u{f0412}", "Lista", "A", NowPlayingAddToPlaylist, ACCENT_GOLD, SURFACE_HIGHLIGHT),
+        ("\u{f0412}", t!("Lista", "List"), "A", NowPlayingAddToPlaylist, ACCENT_GOLD, SURFACE_HIGHLIGHT),
     ];
 
     let track_line = if artist.is_empty() {
@@ -515,20 +515,20 @@ fn draw_sidebar(f: &mut Frame, app: &mut App, area: Rect) {
                         .as_ref()
                         .map(|cp| if cp.is_playing { " \u{f040a}" } else { " \u{f03e4}" })
                         .unwrap_or("");
-                    ("\u{f0386} ", "Sonando ahora".to_string(), meta.to_string())
+                    ("\u{f0386} ", t!("Sonando ahora", "Now playing").to_string(), meta.to_string())
                 }
-                SidebarEntry::Recent => ("\u{f02da} ", "Recientes".to_string(), "".to_string()),
-                SidebarEntry::TopMusic => ("\u{f0538} ", "Top música".to_string(), "".to_string()),
+                SidebarEntry::Recent => ("\u{f02da} ", t!("Recientes", "Recent").to_string(), "".to_string()),
+                SidebarEntry::TopMusic => ("\u{f0538} ", t!("Top música", "Top music").to_string(), "".to_string()),
                 SidebarEntry::ReleaseRadar => {
-                    ("\u{f0437} ", "Radar novedades".to_string(), "".to_string())
+                    ("\u{f0437} ", t!("Radar novedades", "New releases").to_string(), "".to_string())
                 }
                 SidebarEntry::LikedSongs => {
-                    ("\u{f02d1} ", "Canciones que te gustan".to_string(), "".to_string())
+                    ("\u{f02d1} ", t!("Canciones que te gustan", "Liked Songs").to_string(), "".to_string())
                 }
                 SidebarEntry::SavedAlbums => {
-                    ("\u{f0025} ", "Álbumes guardados".to_string(), "".to_string())
+                    ("\u{f0025} ", t!("Álbumes guardados", "Saved albums").to_string(), "".to_string())
                 }
-                SidebarEntry::Search => ("\u{f0349} ", "Buscar en Spotify".to_string(), "".to_string()),
+                SidebarEntry::Search => ("\u{f0349} ", t!("Buscar en Spotify", "Search Spotify").to_string(), "".to_string()),
                 SidebarEntry::Playlist(pi) => {
                     if let Some(pl) = app.playlists.get(*pi) {
                         let lock = if pl.public == Some(false) {
@@ -562,7 +562,7 @@ fn draw_sidebar(f: &mut Frame, app: &mut App, area: Rect) {
         })
         .collect();
 
-    let title = format!(" Biblioteca ({}) ", app.playlists.len());
+    let title = tf!(" Biblioteca ({}) ", " Library ({}) ", app.playlists.len());
     let list = List::new(items)
         .block(
             Block::default()
@@ -632,9 +632,9 @@ fn draw_center(f: &mut Frame, app: &mut App, area: Rect) {
     let filter_text = if app.filter_query.is_empty() && !filter_focused {
         Span::styled(
             if area.width >= 60 {
-                "Pulsa / para filtrar por canción, artista, álbum o año…"
+                t!("Pulsa / para filtrar por canción, artista, álbum o año…", "Press / to filter by song, artist, album or year…")
             } else {
-                "Pulsa / para filtrar…"
+                t!("Pulsa / para filtrar…", "Press / to filter…")
             },
             Style::default().fg(TEXT_MUTED),
         )
@@ -655,7 +655,7 @@ fn draw_center(f: &mut Frame, app: &mut App, area: Rect) {
             .borders(Borders::ALL)
             .border_type(BorderType::Rounded)
             .border_style(Style::default().fg(filter_border))
-            .title(Span::styled(" Filtro ", Style::default().fg(TEXT_MUTED))),
+            .title(Span::styled(t!(" Filtro ", " Filter "), Style::default().fg(TEXT_MUTED))),
     );
     f.render_widget(filter_box, filter_area);
 
@@ -671,45 +671,37 @@ fn draw_center(f: &mut Frame, app: &mut App, area: Rect) {
     };
 
     let title = match &app.content_mode {
-        ContentMode::Albums => format!(
-            " Álbumes guardados ({}) ",
+        ContentMode::Albums => tf!(" Álbumes guardados ({}) ", " Saved albums ({}) ",
             app.filtered_album_indices().len()
         ),
         ContentMode::Recent => match app.recent_tab {
-            RecentTab::Tracks => format!(
-                " \u{f02da} Recientes · Canciones ({}) ",
+            RecentTab::Tracks => tf!(" \u{f02da} Recientes · Canciones ({}) ", " \u{f02da} Recent · Songs ({}) ",
                 app.filtered_track_indices().len()
             ),
-            RecentTab::Albums => format!(
-                " \u{f02da} Recientes · Álbumes ({}) ",
+            RecentTab::Albums => tf!(" \u{f02da} Recientes · Álbumes ({}) ", " \u{f02da} Recent · Albums ({}) ",
                 app.filtered_album_indices().len()
             ),
         },
         ContentMode::TopMusic => match app.top_tab {
-            TopTab::Tracks => format!(
-                " \u{f0538} Top Canciones · {} ({}) ",
+            TopTab::Tracks => tf!(" \u{f0538} Top Canciones · {} ({}) ", " \u{f0538} Top songs · {} ({}) ",
                 app.top_range.label(),
                 app.filtered_track_indices().len()
             ),
-            TopTab::Artists => format!(
-                " \u{f0538} Top Grupos · {} ({}) ",
+            TopTab::Artists => tf!(" \u{f0538} Top Grupos · {} ({}) ", " \u{f0538} Top artists · {} ({}) ",
                 app.top_range.label(),
                 app.filtered_artist_indices().len()
             ),
         },
-        ContentMode::ReleaseRadar => format!(
-            " \u{f0437} Radar de novedades ({}) [Enter abrir disco · r actualizar] ",
+        ContentMode::ReleaseRadar => tf!(" \u{f0437} Radar de novedades ({}) [Enter abrir disco · r actualizar] ", " \u{f0437} New releases ({}) [Enter open album · r refresh] ",
             app.filtered_album_indices().len()
         ),
-        ContentMode::AlbumTracks { album, .. } => format!(
-            " Álbum: {} ({}) — {} ({}) [Esc] ",
+        ContentMode::AlbumTracks { album, .. } => tf!(" Álbum: {} ({}) — {} ({}) [Esc] ", " Album: {} ({}) — {} ({}) [Esc] ",
             album.name,
             album.release_year(),
             album.artists_str(),
             app.filtered_track_indices().len()
         ),
-        ContentMode::ArtistAlbums { artist, .. } => format!(
-            " \u{f0803} {} ({}) [Enter abrir · Esc] ",
+        ContentMode::ArtistAlbums { artist, .. } => tf!(" \u{f0803} {} ({}) [Enter abrir · Esc] ", " \u{f0803} {} ({}) [Enter open · Esc] ",
             artist.name,
             app.filtered_album_indices().len()
         ),
@@ -717,24 +709,23 @@ fn draw_center(f: &mut Frame, app: &mut App, area: Rect) {
             if let Some(sr) = &app.search_results {
                 let kind = match sr.tab {
                     SearchTab::Tracks => {
-                        format!("Canciones ({})", app.filtered_track_indices().len())
+                        tf!("Canciones ({})", "Songs ({})", app.filtered_track_indices().len())
                     }
-                    SearchTab::Albums => format!("Álbumes ({})", app.filtered_album_indices().len()),
+                    SearchTab::Albums => tf!("Álbumes ({})", "Albums ({})", app.filtered_album_indices().len()),
                     SearchTab::Artists => {
-                        format!("Grupos ({})", app.filtered_artist_indices().len())
+                        tf!("Grupos ({})", "Artists ({})", app.filtered_artist_indices().len())
                     }
                 };
-                format!(" «{}» · {} [s nueva] ", sr.query, kind)
+                tf!(" «{}» · {} [s nueva] ", " “{}” · {} [s new] ", sr.query, kind)
             } else {
-                " Búsqueda en Spotify ".to_string()
+                t!(" Búsqueda en Spotify ", " Spotify search ").to_string()
             }
         }
         ContentMode::Tracks => match app.active_sidebar {
             SidebarEntry::NowPlaying => {
-                " \u{f0386} Sonando ahora ([f] Favoritos · [A] A lista) ".to_string()
+                t!(" \u{f0386} Sonando ahora ([f] Favoritos · [A] A lista) ", " \u{f0386} Now playing ([f] Favorite · [A] To playlist) ").to_string()
             }
-            SidebarEntry::LikedSongs => format!(
-                " \u{f02d1} Canciones que te gustan ({}) ",
+            SidebarEntry::LikedSongs => tf!(" \u{f02d1} Canciones que te gustan ({}) ", " \u{f02d1} Liked Songs ({}) ",
                 app.filtered_track_indices().len()
             ),
             SidebarEntry::Playlist(pi) => {
@@ -745,7 +736,7 @@ fn draw_center(f: &mut Frame, app: &mut App, area: Rect) {
                     .unwrap_or("Playlist");
                 format!(" \u{f0cb8} {name} ({}) ", app.filtered_track_indices().len())
             }
-            _ => " Canciones ".to_string(),
+            _ => t!(" Canciones ", " Songs ").to_string(),
         },
     };
 
@@ -767,7 +758,7 @@ fn draw_center(f: &mut Frame, app: &mut App, area: Rect) {
     if app.is_showing_artists() {
         let indices = app.filtered_artist_indices();
         let artists = app.active_artists_slice();
-        let header = Row::new(vec!["#", "Grupo / Artista", "Acción"]).style(
+        let header = Row::new(vec!["#", t!("Grupo / Artista", "Artist"), t!("Acción", "Action")]).style(
             Style::default()
                 .fg(TEXT_MUTED)
                 .add_modifier(Modifier::BOLD),
@@ -781,7 +772,7 @@ fn draw_center(f: &mut Frame, app: &mut App, area: Rect) {
                 Some(Row::new(vec![
                     Cell::from(format!("{:>3}", pos + 1)).style(Style::default().fg(TEXT_MUTED)),
                     Cell::from(sanitize_cell(&ar.name)).style(Style::default().fg(TEXT_PRIMARY)),
-                    Cell::from("Enter → álbumes").style(Style::default().fg(TEXT_MUTED)),
+                    Cell::from(t!("Enter → álbumes", "Enter → albums")).style(Style::default().fg(TEXT_MUTED)),
                 ]))
             })
             .collect();
@@ -808,13 +799,13 @@ fn draw_center(f: &mut Frame, app: &mut App, area: Rect) {
         let albums = app.active_albums_slice();
         let is_radar = matches!(app.content_mode, ContentMode::ReleaseRadar);
         let show_tracks_col = table_area.width >= 72;
-        let date_col_label = if is_radar { "Fecha" } else { "Año" };
+        let date_col_label = if is_radar { t!("Fecha", "Date") } else { t!("Año", "Year") };
         let date_col_w = if is_radar { 11 } else { 6 };
 
         let header = if show_tracks_col {
-            Row::new(vec!["#", "Álbum", "Artista", "Pistas", date_col_label])
+            Row::new(vec!["#", t!("Álbum", "Album"), t!("Artista", "Artist"), t!("Pistas", "Tracks"), date_col_label])
         } else {
-            Row::new(vec!["#", "Álbum", "Artista", date_col_label])
+            Row::new(vec!["#", t!("Álbum", "Album"), t!("Artista", "Artist"), date_col_label])
         }
         .style(
             Style::default()
@@ -887,16 +878,16 @@ fn draw_center(f: &mut Frame, app: &mut App, area: Rect) {
         let mut columns = vec![
             (Original, "#", Constraint::Length(4)),
             (Favorite, "\u{f02d1}", Constraint::Length(2)),
-            (Title, "Canción", Constraint::Fill(4)),
-            (Artist, "Artista", Constraint::Fill(3)),
+            (Title, t!("Canción", "Song"), Constraint::Fill(4)),
+            (Artist, t!("Artista", "Artist"), Constraint::Fill(3)),
         ];
         if show_album {
-            columns.push((Album, "Álbum", Constraint::Fill(3)));
+            columns.push((Album, t!("Álbum", "Album"), Constraint::Fill(3)));
         }
         if show_year {
-            columns.push((Year, "Año", Constraint::Length(5)));
+            columns.push((Year, t!("Año", "Year"), Constraint::Length(5)));
         }
-        columns.push((Duration, "Dur.", Constraint::Length(6)));
+        columns.push((Duration, t!("Dur.", "Time"), Constraint::Length(6)));
         let widths: Vec<_> = columns.iter().map(|c| c.2).collect();
         let inner = table_block.inner(table_area);
         let cells = Layout::horizontal(widths.clone())
@@ -1038,19 +1029,19 @@ fn draw_view_tabs(f: &mut Frame, app: &mut App, area: Rect) {
             let list = if compact {
                 vec![
                     (
-                        format!(" [1] Canc.({nt}) "),
+                        tf!(" [1] Canc.({nt}) ", " [1] Songs({nt}) "),
                         ViewTabAction::Search(SearchTab::Tracks),
                         active_tab == SearchTab::Tracks,
                         SPOTIFY_GREEN,
                     ),
                     (
-                        format!(" [2] Álb.({na}) "),
+                        tf!(" [2] Álb.({na}) ", " [2] Alb.({na}) "),
                         ViewTabAction::Search(SearchTab::Albums),
                         active_tab == SearchTab::Albums,
                         SPOTIFY_GREEN,
                     ),
                     (
-                        format!(" [3] Grup.({ng}) "),
+                        tf!(" [3] Grup.({ng}) ", " [3] Art.({ng}) "),
                         ViewTabAction::Search(SearchTab::Artists),
                         active_tab == SearchTab::Artists,
                         SPOTIFY_GREEN,
@@ -1059,41 +1050,41 @@ fn draw_view_tabs(f: &mut Frame, app: &mut App, area: Rect) {
             } else {
                 vec![
                     (
-                        format!(" [1] \u{f0387} Canciones ({nt}) "),
+                        tf!(" [1] \u{f0387} Canciones ({nt}) ", " [1] \u{f0387} Songs ({nt}) "),
                         ViewTabAction::Search(SearchTab::Tracks),
                         active_tab == SearchTab::Tracks,
                         SPOTIFY_GREEN,
                     ),
                     (
-                        format!(" [2] \u{f0025} Álbumes ({na}) "),
+                        tf!(" [2] \u{f0025} Álbumes ({na}) ", " [2] \u{f0025} Albums ({na}) "),
                         ViewTabAction::Search(SearchTab::Albums),
                         active_tab == SearchTab::Albums,
                         SPOTIFY_GREEN,
                     ),
                     (
-                        format!(" [3] \u{f0803} Grupos ({ng}) "),
+                        tf!(" [3] \u{f0803} Grupos ({ng}) ", " [3] \u{f0803} Artists ({ng}) "),
                         ViewTabAction::Search(SearchTab::Artists),
                         active_tab == SearchTab::Artists,
                         SPOTIFY_GREEN,
                     ),
                 ]
             };
-            (" Categorías (clic o 1 · 2 · 3) ", list)
+            (t!(" Categorías (clic o 1 · 2 · 3) ", " Categories (click or 1 · 2 · 3) "), list)
         }
         ContentMode::Recent => {
             let nt = app.recent_tracks.len();
             let na = app.recent_albums.len();
             (
-                " Recientes (clic o 1 · 2) ",
+                t!(" Recientes (clic o 1 · 2) ", " Recent (click or 1 · 2) "),
                 vec![
                     (
-                        format!(" [1] \u{f0387} Canciones ({nt}) "),
+                        tf!(" [1] \u{f0387} Canciones ({nt}) ", " [1] \u{f0387} Songs ({nt}) "),
                         ViewTabAction::Recent(RecentTab::Tracks),
                         app.recent_tab == RecentTab::Tracks,
                         SPOTIFY_GREEN,
                     ),
                     (
-                        format!(" [2] \u{f0025} Álbumes ({na}) "),
+                        tf!(" [2] \u{f0025} Álbumes ({na}) ", " [2] \u{f0025} Albums ({na}) "),
                         ViewTabAction::Recent(RecentTab::Albums),
                         app.recent_tab == RecentTab::Albums,
                         SPOTIFY_GREEN,
@@ -1106,13 +1097,13 @@ fn draw_view_tabs(f: &mut Frame, app: &mut App, area: Rect) {
             let na = app.top_artists.len();
             let compact = area.width < 88;
             (
-                " Top música (1·2 tipo · 3·4·5 periodo) ",
+                t!(" Top música (1·2 tipo · 3·4·5 periodo) ", " Top music (1·2 type · 3·4·5 period) "),
                 vec![
                     (
                         if compact {
-                            format!(" [1] Canc.({nt}) ")
+                            tf!(" [1] Canc.({nt}) ", " [1] Songs({nt}) ")
                         } else {
-                            format!(" [1] \u{f0387} Canciones ({nt}) ")
+                            tf!(" [1] \u{f0387} Canciones ({nt}) ", " [1] \u{f0387} Songs ({nt}) ")
                         },
                         ViewTabAction::Top(TopTab::Tracks),
                         app.top_tab == TopTab::Tracks,
@@ -1120,28 +1111,28 @@ fn draw_view_tabs(f: &mut Frame, app: &mut App, area: Rect) {
                     ),
                     (
                         if compact {
-                            format!(" [2] Grup.({na}) ")
+                            tf!(" [2] Grup.({na}) ", " [2] Art.({na}) ")
                         } else {
-                            format!(" [2] \u{f0803} Grupos ({na}) ")
+                            tf!(" [2] \u{f0803} Grupos ({na}) ", " [2] \u{f0803} Artists ({na}) ")
                         },
                         ViewTabAction::Top(TopTab::Artists),
                         app.top_tab == TopTab::Artists,
                         SPOTIFY_GREEN,
                     ),
                     (
-                        if compact { " [3] 4s ".into() } else { " [3] 4 semanas ".into() },
+                        if compact { t!(" [3] 4s ", " [3] 4w ").into() } else { t!(" [3] 4 semanas ", " [3] 4 weeks ").into() },
                         ViewTabAction::TopPeriod(TopRange::Short),
                         app.top_range == TopRange::Short,
                         ACCENT_GOLD,
                     ),
                     (
-                        if compact { " [4] 6m ".into() } else { " [4] 6 meses ".into() },
+                        if compact { " [4] 6m ".into() } else { t!(" [4] 6 meses ", " [4] 6 months ").into() },
                         ViewTabAction::TopPeriod(TopRange::Medium),
                         app.top_range == TopRange::Medium,
                         ACCENT_GOLD,
                     ),
                     (
-                        if compact { " [5] Todo ".into() } else { " [5] Siempre ".into() },
+                        if compact { t!(" [5] Todo ", " [5] All ").into() } else { t!(" [5] Siempre ", " [5] All time ").into() },
                         ViewTabAction::TopPeriod(TopRange::Long),
                         app.top_range == TopRange::Long,
                         ACCENT_GOLD,
@@ -1271,7 +1262,8 @@ fn draw_inspector(f: &mut Frame, app: &mut App, area: Rect, horizontal: bool) {
     };
     f.render_widget(Paragraph::new(lines).wrap(Wrap { trim: true }), text_area);
     // Read the painted spans so wrapped names remain clickable on every line.
-    if matches!(info.kind.as_str(), "CANCIÓN" | "SONANDO AHORA") {
+    let is_playing_info = info.kind == t!("SONANDO AHORA", "NOW PLAYING");
+    if is_playing_info || info.kind == t!("CANCIÓN", "SONG") {
         for y in text_area.y..text_area.bottom() {
             for (color, link) in [
                 (SPOTIFY_GREEN, TrackLink::Artist),
@@ -1284,7 +1276,7 @@ fn draw_inspector(f: &mut Frame, app: &mut App, area: Rect, horizontal: bool) {
                     app.areas.links.push((
                         Rect::new(x, y, end - x + 1, 1),
                         link,
-                        info.kind == "SONANDO AHORA",
+                        is_playing_info,
                     ));
                 }
             }
@@ -1336,16 +1328,16 @@ fn draw_toolbar(f: &mut Frame, app: &mut App, area: Rect) {
     .split(area);
     let bg = SURFACE_HIGHLIGHT;
     let buttons: [ButtonDef; BUTTON_COLUMNS] = [
-        ("\u{f0236}", "Filtrar", "/", Filter, TEXT_PRIMARY, bg),
-        ("\u{f0349}", "Buscar", "s", Search, TEXT_PRIMARY, bg),
-        ("\u{f0411}", "Cola", "c", Queue, SPOTIFY_GREEN, bg),
-        ("\u{f0370}", "Letras", "L", Lyrics, PROGRESS_AMBER, bg),
-        ("\u{f0412}", "Añadir", "a", AddToPlaylist, SPOTIFY_GREEN, bg),
-        ("\u{f0704}", "Nueva", "n", NewPlaylist, SPOTIFY_GREEN, bg),
-        ("\u{f03eb}", "Editar", "e", EditPlaylist, ACCENT_GOLD, bg),
-        ("\u{f09e7}", "Borrar", "d", Delete, DANGER_RED, bg),
-        ("\u{f0450}", "Recarga", "r", Refresh, TEXT_MUTED, bg),
-        ("\u{f02d7}", "Ayuda", "?", Help, TEXT_MUTED, bg),
+        ("\u{f0236}", t!("Filtrar", "Filter"), "/", Filter, TEXT_PRIMARY, bg),
+        ("\u{f0349}", t!("Buscar", "Search"), "s", Search, TEXT_PRIMARY, bg),
+        ("\u{f0411}", t!("Cola", "Queue"), "c", Queue, SPOTIFY_GREEN, bg),
+        ("\u{f0370}", t!("Letras", "Lyrics"), "L", Lyrics, PROGRESS_AMBER, bg),
+        ("\u{f0412}", t!("Añadir", "Add"), "a", AddToPlaylist, SPOTIFY_GREEN, bg),
+        ("\u{f0704}", t!("Nueva", "New"), "n", NewPlaylist, SPOTIFY_GREEN, bg),
+        ("\u{f03eb}", t!("Editar", "Edit"), "e", EditPlaylist, ACCENT_GOLD, bg),
+        ("\u{f09e7}", t!("Borrar", "Delete"), "d", Delete, DANGER_RED, bg),
+        ("\u{f0450}", t!("Recarga", "Reload"), "r", Refresh, TEXT_MUTED, bg),
+        ("\u{f02d7}", t!("Ayuda", "Help"), "?", Help, TEXT_MUTED, bg),
     ];
     // Same horizontal extent as the inside of the player's border.
     let row = Rect {
@@ -1375,7 +1367,7 @@ fn draw_docked_queue(f: &mut Frame, app: &mut App, area: Rect) {
         .border_type(BorderType::Rounded)
         .border_style(Style::default().fg(BORDER_IDLE))
         .title(Span::styled(
-            " \u{f0411} A continuación ",
+            t!(" \u{f0411} A continuación ", " \u{f0411} Up next "),
             Style::default()
                 .fg(TEXT_PRIMARY)
                 .add_modifier(Modifier::BOLD),
@@ -1385,12 +1377,12 @@ fn draw_docked_queue(f: &mut Frame, app: &mut App, area: Rect) {
 
     let muted = Style::default().fg(TEXT_MUTED);
     let notice = if app.now_playing_track().is_none() {
-        Some("Sin reproducción activa")
+        Some(t!("Sin reproducción activa", "Nothing playing"))
     } else {
         match &app.queue {
-            None => Some("Consultando la cola…"),
+            None => Some(t!("Consultando la cola…", "Loading the queue…")),
             Some(Err(e)) => Some(e.as_str()),
-            Some(Ok(tracks)) if tracks.is_empty() => Some("La cola está vacía."),
+            Some(Ok(tracks)) if tracks.is_empty() => Some(t!("La cola está vacía.", "The queue is empty.")),
             Some(Ok(_)) => None,
         }
     };
@@ -1465,9 +1457,9 @@ fn draw_playback_panel(f: &mut Frame, app: &mut App, area: Rect) {
     app.areas.queue_rows.clear();
     let queue = matches!(app.modal, Some(Modal::Queue));
     let title = if queue {
-        " Cola · A continuación "
+        t!(" Cola · A continuación ", " Queue · Up next ")
     } else {
-        " Letras sincronizadas "
+        t!(" Letras sincronizadas ", " Synced lyrics ")
     };
     let popup = centered_rect(90, 26, area);
     f.render_widget(Clear, popup);
@@ -1478,9 +1470,9 @@ fn draw_playback_panel(f: &mut Frame, app: &mut App, area: Rect) {
         .border_style(Style::default().fg(SPOTIFY_GREEN))
         .title(title)
         .title_bottom(if queue {
-            " [Enter] Reproducir · [r] Actualizar · [Esc] Cerrar "
+            t!(" [Enter] Reproducir · [r] Actualizar · [Esc] Cerrar ", " [Enter] Play · [r] Refresh · [Esc] Close ")
         } else {
-            " [r] Actualizar · [Esc] Cerrar "
+            t!(" [r] Actualizar · [Esc] Cerrar ", " [r] Refresh · [Esc] Close ")
         });
     let inner = block.inner(popup);
     f.render_widget(block, popup);
@@ -1498,9 +1490,9 @@ fn draw_playback_panel(f: &mut Frame, app: &mut App, area: Rect) {
     };
     if queue {
         match &app.queue {
-            None => notice(f, "Consultando la cola de Spotify…"),
+            None => notice(f, t!("Consultando la cola de Spotify…", "Loading the Spotify queue…")),
             Some(Err(e)) => notice(f, e),
-            Some(Ok(tracks)) if tracks.is_empty() => notice(f, "La cola está vacía."),
+            Some(Ok(tracks)) if tracks.is_empty() => notice(f, t!("La cola está vacía.", "The queue is empty.")),
             Some(Ok(tracks)) => {
                 let start = app.queue_cursor.saturating_sub(inner.height as usize - 1);
                 for (i, t) in tracks
@@ -1579,9 +1571,9 @@ fn draw_modal(f: &mut Frame, app: &App, modal: &Modal, area: Rect) {
             let popup = centered_rect(58, 13, area);
             f.render_widget(Clear, popup);
             let title = if form.editing_id.is_some() {
-                " Editar playlist "
+                t!(" Editar playlist ", " Edit playlist ")
             } else {
-                " Nueva playlist "
+                t!(" Nueva playlist ", " New playlist ")
             };
             let block = Block::default()
                 .borders(Borders::ALL)
@@ -1625,7 +1617,7 @@ fn draw_modal(f: &mut Frame, app: &App, modal: &Modal, area: Rect) {
                     Block::default()
                         .borders(Borders::ALL)
                         .border_style(name_style)
-                        .title(" Nombre "),
+                        .title(t!(" Nombre ", " Name ")),
                 ),
                 chunks[0],
             );
@@ -1634,21 +1626,21 @@ fn draw_modal(f: &mut Frame, app: &App, modal: &Modal, area: Rect) {
                     Block::default()
                         .borders(Borders::ALL)
                         .border_style(desc_style)
-                        .title(" Descripción "),
+                        .title(t!(" Descripción ", " Description ")),
                 ),
                 chunks[1],
             );
             let check = if form.public {
-                "[x] Pública"
+                t!("[x] Pública", "[x] Public")
             } else {
-                "[ ] Privada"
+                t!("[ ] Privada", "[ ] Private")
             };
             f.render_widget(
-                Paragraph::new(format!("  {check}  (Espacio para cambiar)")).style(pub_style),
+                Paragraph::new(tf!("  {check}  (Espacio para cambiar)", "  {check}  (Space to toggle)")).style(pub_style),
                 chunks[2],
             );
             f.render_widget(
-                Paragraph::new("  [Tab] Siguiente campo · [Enter] Guardar · [Esc] Cancelar")
+                Paragraph::new(t!("  [Tab] Siguiente campo · [Enter] Guardar · [Esc] Cancelar", "  [Tab] Next field · [Enter] Save · [Esc] Cancel"))
                     .style(Style::default().fg(TEXT_MUTED)),
                 chunks[3],
             );
@@ -1662,7 +1654,7 @@ fn draw_modal(f: &mut Frame, app: &App, modal: &Modal, area: Rect) {
                 .border_style(Style::default().fg(SPOTIFY_GREEN))
                 .style(Style::default().bg(SURFACE_DARK))
                 .title(Span::styled(
-                    format!(" Añadir a lista: {} ", state.label),
+                    tf!(" Añadir a lista: {} ", " Add to playlist: {} ", state.label),
                     Style::default()
                         .fg(SPOTIFY_GREEN)
                         .add_modifier(Modifier::BOLD),
@@ -1684,13 +1676,13 @@ fn draw_modal(f: &mut Frame, app: &App, modal: &Modal, area: Rect) {
                     Block::default()
                         .borders(Borders::ALL)
                         .border_style(Style::default().fg(SPOTIFY_GREEN))
-                        .title(" Filtrar playlist destino "),
+                        .title(t!(" Filtrar playlist destino ", " Filter target playlist ")),
                 ),
                 chunks[0],
             );
 
             let q = state.filter.trim().to_lowercase();
-            let mut entries = vec!["\u{f02d1} Canciones que te gustan (Me gusta)".to_string()];
+            let mut entries = vec![t!("\u{f02d1} Canciones que te gustan (Me gusta)", "\u{f02d1} Liked Songs").to_string()];
             for pl in app.writable_playlists() {
                 if q.is_empty() || pl.name.to_lowercase().contains(&q) {
                     entries.push(format!("\u{f0cb8} {} ({})", pl.name, pl.total_tracks()));
@@ -1716,7 +1708,7 @@ fn draw_modal(f: &mut Frame, app: &App, modal: &Modal, area: Rect) {
 
             f.render_widget(List::new(items), chunks[1]);
             f.render_widget(
-                Paragraph::new(" [↑/↓] Elegir · [Enter] Añadir · [Esc] Cancelar")
+                Paragraph::new(t!(" [↑/↓] Elegir · [Enter] Añadir · [Esc] Cancelar", " [↑/↓] Choose · [Enter] Add · [Esc] Cancel"))
                     .style(Style::default().fg(TEXT_MUTED)),
                 chunks[2],
             );
@@ -1726,18 +1718,18 @@ fn draw_modal(f: &mut Frame, app: &App, modal: &Modal, area: Rect) {
             f.render_widget(Clear, popup);
             let msg = match target {
                 DeleteTarget::Playlist { name, .. } => {
-                    format!("¿Eliminar la playlist «{name}» de tu biblioteca?")
+                    tf!("¿Eliminar la playlist «{name}» de tu biblioteca?", "Remove the playlist “{name}” from your library?")
                 }
                 DeleteTarget::PlaylistTrack {
                     playlist_name,
                     title,
                     ..
-                } => format!("¿Quitar «{title}» de la playlist «{playlist_name}»?"),
+                } => tf!("¿Quitar «{title}» de la playlist «{playlist_name}»?", "Remove “{title}” from the playlist “{playlist_name}”?"),
                 DeleteTarget::LikedTrack { title, .. } => {
-                    format!("¿Quitar «{title}» de Canciones que te gustan?")
+                    tf!("¿Quitar «{title}» de Canciones que te gustan?", "Remove “{title}” from Liked Songs?")
                 }
                 DeleteTarget::SavedAlbum { name, .. } => {
-                    format!("¿Quitar el álbum «{name}» de tu biblioteca?")
+                    tf!("¿Quitar el álbum «{name}» de tu biblioteca?", "Remove the album “{name}” from your library?")
                 }
             };
 
@@ -1752,7 +1744,7 @@ fn draw_modal(f: &mut Frame, app: &App, modal: &Modal, area: Rect) {
                 Line::from(""),
                 Line::from(vec![
                     Span::styled(
-                        " [Enter / S] Confirmar borrado ",
+                        t!(" [Enter / S] Confirmar borrado ", " [Enter / Y] Confirm "),
                         Style::default()
                             .fg(Color::White)
                             .bg(DANGER_RED)
@@ -1760,7 +1752,7 @@ fn draw_modal(f: &mut Frame, app: &App, modal: &Modal, area: Rect) {
                     ),
                     Span::raw("   "),
                     Span::styled(
-                        " [Esc / N] Cancelar ",
+                        t!(" [Esc / N] Cancelar ", " [Esc / N] Cancel "),
                         Style::default()
                             .fg(TEXT_PRIMARY)
                             .bg(SURFACE_HIGHLIGHT),
@@ -1777,7 +1769,7 @@ fn draw_modal(f: &mut Frame, app: &App, modal: &Modal, area: Rect) {
                         .border_style(Style::default().fg(DANGER_RED))
                         .style(Style::default().bg(SURFACE_DARK))
                         .title(Span::styled(
-                            " Confirmar borrado ",
+                            t!(" Confirmar borrado ", " Confirm removal "),
                             Style::default().fg(DANGER_RED).add_modifier(Modifier::BOLD),
                         )),
                 );
@@ -1792,7 +1784,7 @@ fn draw_modal(f: &mut Frame, app: &App, modal: &Modal, area: Rect) {
                 .border_style(Style::default().fg(SPOTIFY_GREEN))
                 .style(Style::default().bg(SURFACE_DARK))
                 .title(Span::styled(
-                    " Buscar en Spotify (canciones, álbumes y grupos) ",
+                    t!(" Buscar en Spotify (canciones, álbumes y grupos) ", " Search Spotify (songs, albums and artists) "),
                     Style::default()
                         .fg(SPOTIFY_GREEN)
                         .add_modifier(Modifier::BOLD),
@@ -1814,7 +1806,7 @@ fn draw_modal(f: &mut Frame, app: &App, modal: &Modal, area: Rect) {
                 chunks[0],
             );
             f.render_widget(
-                Paragraph::new(" [Enter] Buscar · [Esc] Cancelar")
+                Paragraph::new(t!(" [Enter] Buscar · [Esc] Cancelar", " [Enter] Search · [Esc] Cancel"))
                     .style(Style::default().fg(TEXT_MUTED)),
                 chunks[1],
             );
@@ -1828,7 +1820,7 @@ fn draw_modal(f: &mut Frame, app: &App, modal: &Modal, area: Rect) {
                 .border_style(Style::default().fg(SPOTIFY_GREEN))
                 .style(Style::default().bg(SURFACE_DARK))
                 .title(Span::styled(
-                    " Dispositivos Spotify Connect ",
+                    t!(" Dispositivos Spotify Connect ", " Spotify Connect devices "),
                     Style::default()
                         .fg(SPOTIFY_GREEN)
                         .add_modifier(Modifier::BOLD),
@@ -1843,8 +1835,8 @@ fn draw_modal(f: &mut Frame, app: &App, modal: &Modal, area: Rect) {
 
             if st.devices.is_empty() {
                 let msg = Paragraph::new(
-                    "\nNo hay dispositivos Connect visibles aún.\n\
-                     Pulsa [a] para activar Soloist (Surco) o ejecuta `surco soloist pair`.",
+                    t!("\nNo hay dispositivos Connect visibles aún.\n\
+                     Pulsa [a] para activar Soloist (Surco) o ejecuta `surco soloist pair`.", "\nNo Connect devices visible yet.\nPress [a] to activate Soloist (Surco) or run `surco soloist pair`."),
                 )
                 .alignment(Alignment::Center)
                 .wrap(Wrap { trim: true })
@@ -1881,7 +1873,7 @@ fn draw_modal(f: &mut Frame, app: &App, modal: &Modal, area: Rect) {
 
             f.render_widget(
                 Paragraph::new(
-                    " [Enter] Usar dispositivo · [a] Activar Soloist · [Esc] Cerrar",
+                    t!(" [Enter] Usar dispositivo · [a] Activar Soloist · [Esc] Cerrar", " [Enter] Use device · [a] Activate Soloist · [Esc] Close"),
                 )
                 .style(Style::default().fg(TEXT_MUTED)),
                 chunks[1],
@@ -1892,39 +1884,43 @@ fn draw_modal(f: &mut Frame, app: &App, modal: &Modal, area: Rect) {
             f.render_widget(Clear, popup);
             let lines = vec![
                 Line::from(Span::styled(
-                    "Navegación",
+                    t!("Navegación", "Navigation"),
                     Style::default()
                         .fg(SPOTIFY_GREEN)
                         .add_modifier(Modifier::BOLD),
                 )),
-                Line::from("  ↑/↓ o j/k        Mover selección (actualiza portada/info)"),
-                Line::from("  Tab / ← / →      Cambiar panel o pestañas de búsqueda"),
-                Line::from("  1 / 2 / 3        En búsqueda: Canciones / Álbumes / Grupos"),
-                Line::from("  Enter            Abrir playlist/grupo/álbum o reproducir"),
-                Line::from("  Esc              Volver atrás o limpiar filtro"),
-                Line::from("  Ratón            Clic en progreso para saltar a otra posición"),
-                Line::from("  i / o            Abrir artista / álbum · clic en sus nombres"),
-                Line::from("  Cabeceras        Clic para ordenar · # restaura el orden"),
-                Line::from("  c / L            Cola (↑/↓, Enter reproduce) / Letras LRC · r actualiza · Esc cierra"),
+                Line::from(t!("  ↑/↓ o j/k        Mover selección (actualiza portada/info)", "  ↑/↓ or j/k       Move selection (updates cover/info)")),
+                Line::from(t!("  Tab / ← / →      Cambiar panel o pestañas de búsqueda", "  Tab / ← / →      Switch panel or search tabs")),
+                Line::from(t!("  1 / 2 / 3        En búsqueda: Canciones / Álbumes / Grupos", "  1 / 2 / 3        In search: Songs / Albums / Artists")),
+                Line::from(t!("  Enter            Abrir playlist/grupo/álbum o reproducir", "  Enter            Open playlist/artist/album or play")),
+                Line::from(t!("  Esc              Volver atrás o limpiar filtro", "  Esc              Go back or clear the filter")),
+                Line::from(t!("  Ratón            Clic en progreso para saltar a otra posición", "  Mouse            Click the progress bar to jump to a position")),
+                Line::from(t!("  i / o            Abrir artista / álbum · clic en sus nombres", "  i / o            Open artist / album · click their names")),
+                Line::from(t!("  Cabeceras        Clic para ordenar · # restaura el orden", "  Headers          Click to sort · # restores the order")),
+                Line::from(t!("  c / L            Cola (↑/↓, Enter reproduce) / Letras LRC · r actualiza · Esc cierra", "  c / L            Queue (↑/↓, Enter plays) / LRC lyrics · r refresh · Esc close")),
                 Line::from(""),
                 Line::from(Span::styled(
-                    "Acciones de biblioteca y reproducción",
+                    t!("Acciones de biblioteca y reproducción", "Library and playback actions"),
                     Style::default()
                         .fg(SPOTIFY_GREEN)
                         .add_modifier(Modifier::BOLD),
                 )),
-                Line::from("  /                Filtrar en vivo por canción, artista, disco o año"),
-                Line::from("  n                Crear nueva playlist"),
-                Line::from("  e                Editar nombre/descripción/visibilidad de playlist"),
-                Line::from("  a                Añadir canción seleccionada a playlist (o guardar álbum)"),
-                Line::from("  f / A            Sonando ahora: [f] a Favoritos · [A] a una playlist"),
-                Line::from("  w                Ir a «Sonando ahora» (ver portada y detalles)"),
-                Line::from("  Espacio / [ / ]  Play-Pause / Anterior / Siguiente pista"),
-                Line::from("  z / R            Shuffle (aleatorio) · Repeat / Repeat 1 / Off"),
-                Line::from("  + / -  y  D      Subir/bajar volumen · Elegir dispositivo Connect"),
-                Line::from("  d / Delete       Borrar playlist o quitar canción/álbum"),
-                Line::from("  s                Buscar en todo Spotify (canciones, álbumes y grupos)"),
-                Line::from("  r / ? / q        Recargar biblioteca / Ayuda / Salir"),
+                Line::from(t!("  /                Filtrar en vivo por canción, artista, disco o año", "  /                Live filter by song, artist, album or year")),
+                Line::from(t!("  n                Crear nueva playlist", "  n                Create a playlist")),
+                Line::from(t!("  e                Editar nombre/descripción/visibilidad de playlist", "  e                Edit playlist name/description/visibility")),
+                Line::from(t!("  a                Añadir canción seleccionada a playlist (o guardar álbum)", "  a                Add the selected song to a playlist (or save album)")),
+                Line::from(t!("  f / A            Sonando ahora: [f] a Favoritos · [A] a una playlist", "  f / A            Now playing: [f] to favorites · [A] to a playlist")),
+                Line::from(t!("  w                Ir a «Sonando ahora» (ver portada y detalles)", "  w                Go to “Now playing” (cover and details)")),
+                Line::from(t!("  Espacio / [ / ]  Play-Pause / Anterior / Siguiente pista", "  Space / [ / ]    Play-Pause / Previous / Next track")),
+                Line::from(t!("  z / R            Shuffle (aleatorio) · Repeat / Repeat 1 / Off", "  z / R            Shuffle · Repeat / Repeat 1 / Off")),
+                Line::from(t!("  + / -  y  D      Subir/bajar volumen · Elegir dispositivo Connect", "  + / - and D      Volume up/down · Choose Connect device")),
+                Line::from(t!("  d / Delete       Borrar playlist o quitar canción/álbum", "  d / Delete       Delete playlist or remove song/album")),
+                Line::from(t!("  s                Buscar en todo Spotify (canciones, álbumes y grupos)", "  s                Search all of Spotify (songs, albums and artists)")),
+                Line::from(t!("  r / ? / q        Recargar biblioteca / Ayuda / Salir", "  r / ? / q        Reload library / Help / Quit")),
+                Line::from(t!(
+                    "  T                Idioma: español → Switch to English",
+                    "  T                Language: English → Cambiar a español"
+                )),
             ];
             let p = Paragraph::new(lines).block(
                 Block::default()
@@ -1933,7 +1929,7 @@ fn draw_modal(f: &mut Frame, app: &App, modal: &Modal, area: Rect) {
                     .border_style(Style::default().fg(SPOTIFY_GREEN))
                     .style(Style::default().bg(SURFACE_DARK))
                     .title(Span::styled(
-                        " Ayuda — Surco (Esc para cerrar) ",
+                        t!(" Ayuda — Surco (Esc para cerrar) ", " Help — Surco (Esc to close) "),
                         Style::default()
                             .fg(SPOTIFY_GREEN)
                             .add_modifier(Modifier::BOLD),
@@ -2283,6 +2279,50 @@ mod tests {
         assert_eq!(skips_to(&queue, "a", 0), Some(1));
         assert_eq!(skips_to(&queue, "a", 3), Some(3));
         assert_eq!(skips_to(&queue, "z", 0), None);
+    }
+
+    #[test]
+    fn language_switches_live_and_leaves_no_spanish() {
+        use crossterm::event::KeyCode;
+        let mut app = navigation_app();
+        app.queue = Some(Ok(vec![]));
+        app.set_status("", false);
+        let screen = |app: &mut App, w| {
+            let mut terminal = Terminal::new(TestBackend::new(w, 50)).unwrap();
+            terminal.draw(|frame| draw(frame, app)).unwrap();
+            terminal.backend().to_string()
+        };
+        assert!(screen(&mut app, 200).contains("Canciones que te gustan"));
+        app.handle_key(KeyCode::Char('T').into());
+        let text = screen(&mut app, 200);
+        for en in ["Library", "Liked Songs", "Up next", "Filter", "Help ?", "Language: English", "SONG"] {
+            assert!(text.contains(en), "{en}");
+        }
+        // Artist and album names stay clickable in the translated details panel.
+        assert!(app.areas.links.iter().any(|(r, _, _)| r.x > app.areas.content.right()));
+        let mut all = text;
+        all += &screen(&mut app, 142);
+        all += &screen(&mut app, 80);
+        for modal in [Modal::Help, Modal::Queue, Modal::Lyrics] {
+            app.modal = Some(modal);
+            all += &screen(&mut app, 142);
+        }
+        app.modal = None;
+        for entry in 0..app.sidebar_entries.len() {
+            app.focus = Focus::Sidebar;
+            app.sidebar_state.select(Some(entry));
+            all += &screen(&mut app, 200);
+        }
+        let all = all.replace("Cambiar a español", "");
+        for c in "áéíóúñ¿¡«»".chars() {
+            let line = all.lines().find(|l| l.contains(c)).unwrap_or("");
+            assert!(line.is_empty(), "{line}");
+        }
+        // Also from the help window, which stays open.
+        app.modal = Some(Modal::Help);
+        app.handle_key(KeyCode::Char('T').into());
+        assert!(matches!(app.modal, Some(Modal::Help)));
+        assert!(screen(&mut app, 142).contains("Ayuda — Surco"));
     }
 
     #[test]

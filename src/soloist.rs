@@ -41,7 +41,7 @@ impl SoloistGuard {
             return Self {
                 child: None,
                 state: SoloistState::NeedsSetup(
-                    "Ejecuta `surco soloist setup` y `surco soloist pair`".into(),
+                    t!("Ejecuta `surco soloist setup` y `surco soloist pair`", "Run `surco soloist setup` and `surco soloist pair`").into(),
                 ),
             };
         }
@@ -75,7 +75,7 @@ impl SoloistGuard {
             },
             Err(e) => Self {
                 child: None,
-                state: SoloistState::NeedsSetup(format!("No pude lanzar soloist: {e}")),
+                state: SoloistState::NeedsSetup(tf!("No pude lanzar soloist: {e}", "Could not start soloist: {e}")),
             },
         }
     }
@@ -144,21 +144,21 @@ pub fn is_daemon_running(bin: &PathBuf) -> bool {
 
 pub fn run_ctl(args: &[&str]) -> Result<String> {
     let bin = find_soloist_bin()
-        .ok_or_else(|| anyhow::anyhow!("Soloist no está instalado (brew install --cask spotify-soloist)"))?;
+        .ok_or_else(|| anyhow::anyhow!("{}", tf!("Soloist no está instalado (brew install --cask spotify-soloist)", "Soloist is not installed (brew install --cask spotify-soloist)")))?;
     let output = Command::new(&bin)
         .arg("ctl")
         .args(args)
         .output()
-        .context("Error ejecutando soloist ctl")?;
+        .context(t!("Error ejecutando soloist ctl", "Could not run soloist ctl"))?;
     if !output.status.success() {
         let err = String::from_utf8_lossy(&output.stderr);
         let out = String::from_utf8_lossy(&output.stdout);
         bail!(
-            "soloist ctl {:?} falló: {}{}",
+            "{}", tf!("soloist ctl {:?} falló: {}{}", "soloist ctl {:?} failed: {}{}",
             args,
             err.trim(),
             if err.trim().is_empty() { out.trim() } else { "" }
-        );
+        ));
     }
     Ok(String::from_utf8_lossy(&output.stdout).trim().to_string())
 }
@@ -198,29 +198,29 @@ pub fn ctl_repeat(state: &str) -> Result<()> {
 
 pub fn setup_api_key(key: &str) -> Result<()> {
     let bin = find_soloist_bin()
-        .ok_or_else(|| anyhow::anyhow!("Soloist no está instalado (brew install --cask spotify-soloist)"))?;
+        .ok_or_else(|| anyhow::anyhow!("{}", tf!("Soloist no está instalado (brew install --cask spotify-soloist)", "Soloist is not installed (brew install --cask spotify-soloist)")))?;
     let mut child = Command::new(&bin)
         .arg("setup-api-key")
         .stdin(Stdio::piped())
         .stdout(Stdio::inherit())
         .stderr(Stdio::inherit())
         .spawn()
-        .context("Error lanzando soloist setup-api-key")?;
+        .context(t!("Error lanzando soloist setup-api-key", "Could not start soloist setup-api-key"))?;
     if let Some(mut stdin) = child.stdin.take() {
         writeln!(stdin, "{}", key.trim())?;
     }
     let status = child.wait()?;
     if !status.success() {
-        bail!("soloist setup-api-key terminó con código {}", status);
+        bail!("{}", tf!("soloist setup-api-key terminó con código {}", "soloist setup-api-key exited with code {}", status));
     }
     Ok(())
 }
 
 pub fn pair_interactive() -> Result<()> {
     let bin = find_soloist_bin()
-        .ok_or_else(|| anyhow::anyhow!("Soloist no está instalado (brew install --cask spotify-soloist)"))?;
-    println!("Iniciando emparejamiento de Soloist como dispositivo «{SOLOIST_DEVICE_NAME}»...");
-    println!("Abre Spotify en tu móvil o navegador en la misma red Wi-Fi, pulsa el icono de dispositivos (Spotify Connect) y selecciona «{SOLOIST_DEVICE_NAME}» una sola vez.\n");
+        .ok_or_else(|| anyhow::anyhow!("{}", tf!("Soloist no está instalado (brew install --cask spotify-soloist)", "Soloist is not installed (brew install --cask spotify-soloist)")))?;
+    println!("{}", tf!("Iniciando emparejamiento de Soloist como dispositivo «{SOLOIST_DEVICE_NAME}»...", "Pairing Soloist as device “{SOLOIST_DEVICE_NAME}”..."));
+    println!("{}", tf!("Abre Spotify en tu móvil o navegador en la misma red Wi-Fi, pulsa el icono de dispositivos (Spotify Connect) y selecciona «{SOLOIST_DEVICE_NAME}» una sola vez.\n", "Open Spotify on your phone or browser on the same Wi-Fi network, tap the devices icon (Spotify Connect) and choose “{SOLOIST_DEVICE_NAME}” once.\n"));
     let status = Command::new(&bin)
         .args([
             "-n",
@@ -233,18 +233,18 @@ pub fn pair_interactive() -> Result<()> {
         .stdout(Stdio::inherit())
         .stderr(Stdio::inherit())
         .status()
-        .context("Error ejecutando soloist --pair")?;
+        .context(t!("Error ejecutando soloist --pair", "Could not run soloist --pair"))?;
     if !status.success() {
-        bail!("El emparejamiento de Soloist falló (código {status})");
+        bail!("{}", tf!("El emparejamiento de Soloist falló (código {status})", "Soloist pairing failed (code {status})"));
     }
-    println!("\n✓ Soloist emparejado correctamente. Ya puedes reproducir desde `surco` sin abrir Spotify.");
+    println!("{}", tf!("\n✓ Soloist emparejado correctamente. Ya puedes reproducir desde `surco` sin abrir Spotify.", "\n✓ Soloist paired. You can now play from `surco` without opening Spotify."));
     Ok(())
 }
 
 pub fn print_status() -> Result<()> {
     match find_soloist_bin() {
         None => {
-            println!("Soloist: NO instalado (instala con: brew install --cask spotify-soloist)");
+            println!("{}", tf!("Soloist: NO instalado (instala con: brew install --cask spotify-soloist)", "Soloist: NOT installed (install with: brew install --cask spotify-soloist)"));
         }
         Some(bin) => {
             let ver = Command::new(&bin)
@@ -253,14 +253,14 @@ pub fn print_status() -> Result<()> {
                 .ok()
                 .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
                 .unwrap_or_default();
-            println!("Binario: {} ({})", bin.display(), ver);
+            println!("{}", tf!("Binario: {} ({})", "Binary: {} ({})", bin.display(), ver));
             println!(
-                "API Key guardada: {}",
-                if has_stored_api_key() { "sí" } else { "no" }
-            );
+                "{}", tf!("API Key guardada: {}", "API key saved: {}",
+                if has_stored_api_key() { t!("sí", "yes") } else { "no" }
+            ));
             match run_ctl(&["status"]) {
-                Ok(out) => println!("Daemon activo:\n{out}"),
-                Err(_) => println!("Daemon activo: no (surco lo arranca automáticamente al abrirse)"),
+                Ok(out) => println!("{}", tf!("Daemon activo:\n{out}", "Daemon running:\n{out}")),
+                Err(_) => println!("{}", tf!("Daemon activo: no (surco lo arranca automáticamente al abrirse)", "Daemon running: no (surco starts it automatically when opened)")),
             }
         }
     }

@@ -68,7 +68,7 @@ impl AuthManager {
         let client_id = self
             .client_id
             .as_deref()
-            .ok_or_else(|| anyhow!("Falta el Client ID de Spotify. Ejecuta: surco setup"))?;
+            .ok_or_else(|| anyhow!("{}", tf!("Falta el Client ID de Spotify. Ejecuta: surco setup", "The Spotify Client ID is missing. Run: surco setup")))?;
         let verifier = random_url_safe(64);
         let challenge = URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()));
         let state = random_url_safe(24);
@@ -86,22 +86,22 @@ impl AuthManager {
 
         let listener = TcpListener::bind(CALLBACK_ADDR)
             .await
-            .with_context(|| format!("No pude abrir el puerto local {CALLBACK_ADDR} para OAuth"))?;
+            .with_context(|| tf!("No pude abrir el puerto local {CALLBACK_ADDR} para OAuth", "Could not open local port {CALLBACK_ADDR} for OAuth"))?;
 
-        eprintln!("Abriendo el navegador para autorizar Surco en Spotify...");
-        eprintln!("Si no se abre automáticamente, entra aquí:\n{}\n", auth_url);
+        eprintln!("{}", tf!("Abriendo el navegador para autorizar Surco en Spotify...", "Opening your browser to authorize Surco on Spotify..."));
+        eprintln!("{}", tf!("Si no se abre automáticamente, entra aquí:\n{}\n", "If it doesn't open automatically, go to:\n{}\n", auth_url));
         let _ = open::that(auth_url.as_str());
 
         let params = wait_for_callback(listener).await?;
         if let Some(err) = params.get("error") {
-            bail!("Spotify devolvió un error en la autorización: {err}");
+            bail!("{}", tf!("Spotify devolvió un error en la autorización: {err}", "Spotify returned an authorization error: {err}"));
         }
         if params.get("state").map(|s| s.as_str()) != Some(state.as_str()) {
-            bail!("State OAuth no coincide; abortando por seguridad.");
+            bail!("{}", tf!("State OAuth no coincide; abortando por seguridad.", "OAuth state mismatch; stopping for safety."));
         }
         let code = params
             .get("code")
-            .ok_or_else(|| anyhow!("No se recibió el código de autorización"))?;
+            .ok_or_else(|| anyhow!("{}", tf!("No se recibió el código de autorización", "No authorization code was received")))?;
 
         let resp = self
             .http
@@ -115,17 +115,17 @@ impl AuthManager {
             ])
             .send()
             .await
-            .context("Error al pedir token a Spotify")?;
+            .context(t!("Error al pedir token a Spotify", "Could not request a token from Spotify"))?;
 
         if !resp.status().is_success() {
             let status = resp.status();
             let body = resp.text().await.unwrap_or_default();
-            bail!("Error intercambiando el código ({status}): {body}");
+            bail!("{}", tf!("Error intercambiando el código ({status}): {body}", "Could not exchange the code ({status}): {body}"));
         }
 
         let tr: TokenResponse = resp.json().await?;
         let stored = self.persist_token(tr, None, client_id)?;
-        eprintln!("Sesión guardada en {}", token_path()?.display());
+        eprintln!("{}", tf!("Sesión guardada en {}", "Session saved to {}", token_path()?.display()));
         Ok(stored)
     }
 
@@ -133,11 +133,11 @@ impl AuthManager {
         let _guard = self.lock.lock().await;
         let path = token_path()?;
         if !path.exists() {
-            bail!("No hay sesión de Spotify. Ejecuta primero: surco login");
+            bail!("{}", tf!("No hay sesión de Spotify. Ejecuta primero: surco login", "You are not logged in to Spotify. First run: surco login"));
         }
         let raw = fs::read_to_string(&path)?;
         let current: StoredToken = serde_json::from_str(&raw)
-            .with_context(|| format!("Token corrupto en {}", path.display()))?;
+            .with_context(|| tf!("Token corrupto en {}", "Corrupt token in {}", path.display()))?;
 
         if now_secs() < current.expires_at {
             return Ok(current.access_token);
@@ -146,14 +146,14 @@ impl AuthManager {
         let refresh_token = current
             .refresh_token
             .clone()
-            .ok_or_else(|| anyhow!("El token caducó y no tiene refresh_token. Ejecuta: surco login"))?;
+            .ok_or_else(|| anyhow!("{}", tf!("El token caducó y no tiene refresh_token. Ejecuta: surco login", "The token expired and has no refresh_token. Run: surco login")))?;
 
         let cid = current
             .client_id
             .as_deref()
             .filter(|s| !s.is_empty())
             .or(self.client_id.as_deref())
-            .ok_or_else(|| anyhow!("Falta el Client ID de Spotify. Ejecuta: surco setup"))?
+            .ok_or_else(|| anyhow!("{}", tf!("Falta el Client ID de Spotify. Ejecuta: surco setup", "The Spotify Client ID is missing. Run: surco setup")))?
             .to_string();
 
         let resp = self
@@ -166,14 +166,14 @@ impl AuthManager {
             ])
             .send()
             .await
-            .context("Error refrescando token de Spotify")?;
+            .context(t!("Error refrescando token de Spotify", "Could not refresh the Spotify token"))?;
 
         if !resp.status().is_success() {
             let status = resp.status();
             let body = resp.text().await.unwrap_or_default();
             bail!(
-                "No se pudo refrescar el token ({status}): {body}. Ejecuta: surco login"
-            );
+                "{}", tf!("No se pudo refrescar el token ({status}): {body}. Ejecuta: surco login", "Could not refresh the token ({status}): {body}. Run: surco login"
+            ));
         }
 
         let tr: TokenResponse = resp.json().await?;
@@ -237,15 +237,15 @@ async fn wait_for_callback(listener: TcpListener) -> Result<HashMap<String, Stri
 
         let ok = params.contains_key("code");
         let html = if ok {
-            "<!doctype html><html><head><meta charset='utf-8'><title>Surco</title></head>\
+            t!("<!doctype html><html><head><meta charset='utf-8'><title>Surco</title></head>\
             <body style='font-family:system-ui;background:#121212;color:#fff;display:flex;height:100vh;align-items:center;justify-content:center;margin:0'>\
             <div style='text-align:center'><h1 style='color:#1DB954'>✓ Surco conectado</h1>\
-            <p>Ya puedes cerrar esta pestaña y volver al terminal.</p></div></body></html>"
+            <p>Ya puedes cerrar esta pestaña y volver al terminal.</p></div></body></html>", "<!doctype html><html><head><meta charset='utf-8'><title>Surco</title></head><body style='font-family:system-ui;background:#121212;color:#fff;display:flex;height:100vh;align-items:center;justify-content:center;margin:0'><div style='text-align:center'><h1 style='color:#1DB954'>✓ Surco connected</h1><p>You can close this tab and go back to the terminal.</p></div></body></html>")
         } else {
-            "<!doctype html><html><head><meta charset='utf-8'><title>Surco</title></head>\
+            t!("<!doctype html><html><head><meta charset='utf-8'><title>Surco</title></head>\
             <body style='font-family:system-ui;background:#121212;color:#fff;display:flex;height:100vh;align-items:center;justify-content:center;margin:0'>\
             <div style='text-align:center'><h1 style='color:#e74c3c'>Error en la autorización</h1>\
-            <p>Vuelve al terminal para ver los detalles.</p></div></body></html>"
+            <p>Vuelve al terminal para ver los detalles.</p></div></body></html>", "<!doctype html><html><head><meta charset='utf-8'><title>Surco</title></head><body style='font-family:system-ui;background:#121212;color:#fff;display:flex;height:100vh;align-items:center;justify-content:center;margin:0'><div style='text-align:center'><h1 style='color:#e74c3c'>Authorization failed</h1><p>Go back to the terminal for details.</p></div></body></html>")
         };
         let response = format!(
             "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",

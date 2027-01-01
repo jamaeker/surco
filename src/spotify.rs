@@ -91,7 +91,7 @@ impl SpotifyClient {
             let resp = req
                 .send()
                 .await
-                .with_context(|| format!("Error de red llamando a {method} {url}"))?;
+                .with_context(|| tf!("Error de red llamando a {method} {url}", "Network error calling {method} {url}"))?;
             let status = resp.status();
 
             if status == StatusCode::TOO_MANY_REQUESTS && attempt < 2 {
@@ -110,7 +110,7 @@ impl SpotifyClient {
             return Ok((status, text));
         }
 
-        bail!("Demasiados intentos (429) en {url}")
+        bail!("{}", tf!("Demasiados intentos (429) en {url}", "Too many attempts (429) at {url}"))
     }
 
     async fn api_json<T: DeserializeOwned>(
@@ -125,7 +125,7 @@ impl SpotifyClient {
             bail!("{}", format_spotify_error(status, path_or_url, &text));
         }
         serde_json::from_str(&text)
-            .with_context(|| format!("No pude parsear la respuesta de {method} {path_or_url}"))
+            .with_context(|| tf!("No pude parsear la respuesta de {method} {path_or_url}", "Could not parse the response from {method} {path_or_url}"))
     }
 
     async fn api_empty(
@@ -181,7 +181,7 @@ impl SpotifyClient {
                 bail!("{}", format_spotify_error(status, &url, &text));
             }
             let page: Paging<PlaylistItemEntry> = serde_json::from_str(&text)
-                .with_context(|| format!("Error parseando canciones de playlist {playlist_id}"))?;
+                .with_context(|| tf!("Error parseando canciones de playlist {playlist_id}", "Could not parse the songs in playlist {playlist_id}"))?;
             for entry in page.items {
                 if let Some(track) = entry.track {
                     if !track.uri.is_empty() {
@@ -369,7 +369,7 @@ impl SpotifyClient {
         let album_id = album
             .id
             .as_deref()
-            .ok_or_else(|| anyhow::anyhow!("El álbum no tiene ID"))?;
+            .ok_or_else(|| anyhow::anyhow!("{}", tf!("El álbum no tiene ID", "The album has no ID")))?;
         let mut all = Vec::new();
         let mut next: Option<String> =
             Some(format!("{API_BASE}/albums/{album_id}/tracks?limit=50"));
@@ -916,7 +916,7 @@ impl SpotifyClient {
         }
         let resp = self.http.get(url).send().await?;
         if !resp.status().is_success() {
-            bail!("HTTP {} descargando portada", resp.status());
+            bail!("{}", tf!("HTTP {} descargando portada", "HTTP {} downloading cover", resp.status()));
         }
         let bytes = resp.bytes().await?.to_vec();
         let _ = fs::write(&path, &bytes);
@@ -931,9 +931,9 @@ fn format_spotify_error(status: StatusCode, endpoint: &str, body: &str) -> Strin
             .and_then(|e| e.get("message"))
             .and_then(|m| m.as_str())
         {
-            return format!("Spotify HTTP {status} en {endpoint}: {msg}");
+            return tf!("Spotify HTTP {status} en {endpoint}: {msg}", "Spotify HTTP {status} at {endpoint}: {msg}");
         }
     }
     let snippet: String = body.chars().take(200).collect();
-    format!("Spotify HTTP {status} en {endpoint}: {snippet}")
+    tf!("Spotify HTTP {status} en {endpoint}: {snippet}", "Spotify HTTP {status} at {endpoint}: {snippet}")
 }

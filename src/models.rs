@@ -64,7 +64,7 @@ pub struct SpotifyAlbum {
 impl SpotifyAlbum {
     pub fn artists_str(&self) -> String {
         if self.artists.is_empty() {
-            "Artista desconocido".to_string()
+            t!("Artista desconocido", "Unknown artist").to_string()
         } else {
             self.artists
                 .iter()
@@ -112,7 +112,7 @@ pub struct SpotifyTrack {
 impl SpotifyTrack {
     pub fn artists_str(&self) -> String {
         if self.artists.is_empty() {
-            "Artista desconocido".to_string()
+            t!("Artista desconocido", "Unknown artist").to_string()
         } else {
             self.artists
                 .iter()
@@ -127,7 +127,7 @@ impl SpotifyTrack {
             .as_ref()
             .map(|a| a.name.as_str())
             .filter(|s| !s.is_empty())
-            .unwrap_or("Sin álbum")
+            .unwrap_or(t!("Sin álbum", "No album"))
     }
 
     pub fn release_date(&self) -> Option<&str> {
