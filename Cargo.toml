@@ -1,0 +1,38 @@
+[package]
+name = "surco"
+version = "0.1.0"
+edition = "2024"
+description = "CLI, TUI con portadas y servidor MCP en Rust para gestionar tu biblioteca de Spotify"
+license = "MIT"
+readme = "README.md"
+repository = "https://github.com/jamaeker/surco"
+keywords = ["spotify", "tui", "ratatui", "mcp", "music"]
+categories = ["command-line-utilities", "multimedia::audio"]
+rust-version = "1.89"
+
+[[bin]]
+name = "surco"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1.0"
+base64 = "0.22"
+clap = { version = "4.5", features = ["derive"] }
+crossterm = { version = "0.28", features = ["event-stream"] }
+dirs = "6.0"
+futures = "0.3"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+open = "5.3"
+rand = "0.9"
+ratatui = "0.29"
+ratatui-image = { version = "8.0", default-features = false, features = ["crossterm", "image-defaults"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+sha2 = "0.10"
+tokio = { version = "1.44", features = ["full"] }
+url = "2.5"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc = "0.2"
+souvlaki = { version = "0.9", default-features = false }

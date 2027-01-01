@@ -1,0 +1,10 @@
+/target
+.DS_Store
+*.log
+
+# Credenciales y configuración personal
+.env
+.env.*
+token.json
+config.json
+.claude/
