@@ -2112,6 +2112,26 @@ mod tests {
     }
 
     #[test]
+    fn terminal_title_follows_playback() {
+        let mut app = test_app();
+        let mut set = |playing: bool, name: &str| {
+            app.now_playing = Some(
+                serde_json::from_value(serde_json::json!({
+                    "is_playing": playing,
+                    "item": {"name": name, "duration_ms": 1000, "artists": [{"name": "Slipknot"}]}
+                }))
+                .unwrap(),
+            );
+            app.terminal_title()
+        };
+        assert_eq!(set(true, "Psychosocial"), "♫ Psychosocial · Slipknot");
+        assert_eq!(set(false, "Psychosocial"), "⏸\u{fe0e} Psychosocial · Slipknot");
+        assert_eq!(set(true, "a\x1b]0;b\x07\u{9c}"), "♫ a]0;b · Slipknot");
+        app.now_playing = None;
+        assert_eq!(app.terminal_title(), "♫ Surco");
+    }
+
+    #[test]
     fn progress_edge_fades_between_columns() {
         let mut app = test_app();
         let mut terminal = Terminal::new(TestBackend::new(140, 40)).unwrap();

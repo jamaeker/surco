@@ -16,7 +16,10 @@ use crossterm::{
         KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
     },
     execute,
-    terminal::{EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode},
+    style::Print,
+    terminal::{
+        EnterAlternateScreen, LeaveAlternateScreen, SetTitle, disable_raw_mode, enable_raw_mode,
+    },
 };
 use futures::StreamExt;
 use image::DynamicImage;
@@ -817,6 +820,19 @@ impl App {
 
     pub fn now_playing_track(&self) -> Option<&SpotifyTrack> {
         self.now_playing.as_ref().and_then(|cp| cp.item.as_ref())
+    }
+
+    // Terminal tab title. Control characters are dropped so a track name can't inject escape codes.
+    fn terminal_title(&self) -> String {
+        let Some((cp, track)) = self.now_playing.as_ref().and_then(|cp| Some((cp, cp.item.as_ref()?))) else {
+            return "♫ Surco".into();
+        };
+        // U+FE0E asks for the text glyph instead of the emoji.
+        let icon = if cp.is_playing { "♫" } else { "⏸\u{fe0e}" };
+        format!("{icon} {} · {}", track.name, track.artists_str())
+            .chars()
+            .filter(|c| !c.is_control())
+            .collect()
     }
 
     pub fn now_playing_progress_ms(&self) -> u64 {
@@ -3620,7 +3636,8 @@ pub async fn run_tui_with_media(
 
     enable_raw_mode()?;
     let mut stdout = io::stdout();
-    execute!(stdout, EnterAlternateScreen, EnableMouseCapture)?;
+    // CSI 22/23 t save and restore the title where the terminal supports it.
+    execute!(stdout, Print("\x1b[22;2t"), EnterAlternateScreen, EnableMouseCapture)?;
 
     let backend = CrosstermBackend::new(stdout);
     let mut terminal = Terminal::new(backend)?;
@@ -3643,11 +3660,18 @@ pub async fn run_tui_with_media(
     let mut app = App::new(client, tx, picker, soloist_state, media_update_tx.clone());
     app.load_initial();
 
+    let mut title = String::new();
     let mut events = EventStream::new();
     let mut tick = tokio::time::interval(Duration::from_millis(120));
 
     let res: Result<()> = loop {
         terminal.draw(|f| ui::draw(f, &mut app))?;
+
+        let new_title = app.terminal_title();
+        if new_title != title {
+            execute!(terminal.backend_mut(), SetTitle(&new_title))?;
+            title = new_title;
+        }
 
         if app.should_quit {
             break Ok(());
@@ -3688,7 +3712,9 @@ pub async fn run_tui_with_media(
     execute!(
         terminal.backend_mut(),
         LeaveAlternateScreen,
-        DisableMouseCapture
+        DisableMouseCapture,
+        SetTitle(""),
+        Print("\x1b[23;2t")
     )?;
     terminal.show_cursor()?;
 

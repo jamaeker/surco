@@ -132,6 +132,7 @@ Almost everything also works with the mouse: buttons, tabs, headers, artist and 
 - Click the progress bar to jump to another position. The played part changes from green to amber and then red. The time on the right is not clickable.
 - In the song table, click a header to sort. A second click reverses the order and a third restores it. You can also click the `#` header. When you play from a sorted view, Surco sends up to 50 Spotify tracks starting from the selection.
 - Long text scrolls in the selected row and in the player.
+- The terminal tab title shows the current song.
 - Press `c` to see the Spotify queue. Use the arrow keys or the wheel to browse it, and `Enter` or a click to play a song. The queue updates when the track changes. In large windows (145 columns or more, and tall enough) it also stays visible below the library: the wheel scrolls it, clicking a song plays it and clicking the title opens the full view.
 - Press `L` for synced lyrics. Save your LRC files as UTF-8 in the `lyrics` folder of Surco's configuration (on macOS, `~/Library/Application Support/surco/lyrics/`; on Linux, `~/.config/surco/lyrics/`). Name them `Spotify_ID.lrc` or `Artist - Title.lrc`. If the file is missing, the panel shows the expected path. Several timestamps per line and the `[offset:...]` setting in milliseconds are supported.
 - In both panels, `r` refreshes and `Esc` closes. The progress bar, the space bar and the `[` and `]` keys keep working.
